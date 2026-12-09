@@ -7,6 +7,7 @@ import { fmtTime } from "@/lib/client";
 import { MODERN_WAR_QUESTION, REVIEW_CHECKS, TEAM_FIELDS } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
 import type { ReviewCheck, Settings } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 /** T5 관점 변화 및 협력 논증 대시보드 */
 export default function TeacherL5() {
@@ -37,7 +38,7 @@ export default function TeacherL5() {
       </div>
 
       <div className="t-card t-question">
-        <div className="icon">↔</div>
+        <div className="icon"><Icon name="compare" size={22} /></div>
         <div>
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
@@ -61,7 +62,7 @@ export default function TeacherL5() {
             제출한 학생에게 자기 1차시 응답 보여주기
           </label>
         </div>
-        <p style={{ fontSize: 13, color: "#5d6b7c", margin: "10px 0 0" }}>
+        <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "10px 0 0" }}>
           학생은 개인 응답을 제출해야 사례 자료와 팀 글쓰기 화면을 볼 수 있습니다. 협력 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
         </p>
       </div>
@@ -97,12 +98,12 @@ function IndividualTab() {
           CSV 내려받기
         </a>
       </div>
-      <div className="t-note">🔒 교사 전용: 개인 사전·사후 응답을 비교할 수 있습니다. 변화 해석은 연구자의 질적 검토가 필요합니다.</div>
+      <div className="t-note t-icon-line"><Icon name="lock" size={16} /> 교사 전용: 개인 사전·사후 응답을 비교할 수 있습니다. 변화 해석은 연구자의 질적 검토가 필요합니다.</div>
       <div className="t-grid2">
         <div className="t-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="t-toolbar" style={{ justifyContent: "space-between", padding: "14px 16px 0" }}>
             <strong>학생별 제출 현황</strong>
-            <span style={{ fontSize: 12, color: "#5d6b7c" }}>익명 학생 코드 · 2인 조와 연결</span>
+            <span style={{ fontSize: 12, color: "var(--t-muted)" }}>익명 학생 코드 · 2인 조와 연결</span>
           </div>
           <table className="t-table">
             <thead>
@@ -117,7 +118,7 @@ function IndividualTab() {
               {state.students.map((st) => (
                 <tr key={st.code} className={`clickable${selected === st.code ? " selected" : ""}`} onClick={() => setSelected(st.code)}>
                   <td>
-                    <strong style={{ color: "#1f4687" }}>{st.code}</strong>
+                    <strong style={{ color: "var(--t-brand-ink)" }}>{st.code}</strong>
                   </td>
                   <td>{st.pair}조</td>
                   <td>{chip(state.l1[st.code]?.submittedAt, !!state.l1[st.code])}</td>
@@ -154,21 +155,21 @@ function ComparePanel({ code }: { code: string }) {
     <div className="t-card" style={{ alignSelf: "start" }}>
       <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
         <strong>개인 응답 비교</strong>
-        <span style={{ fontSize: 12, color: "#5d6b7c" }}>
+        <span style={{ fontSize: 12, color: "var(--t-muted)" }}>
           {code} · {student?.pair}조
         </span>
       </div>
-      <p style={{ fontSize: 13, color: "#5d6b7c", margin: "0 0 8px" }}>동일 질문: {MODERN_WAR_QUESTION}</p>
+      <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "0 0 8px" }}>동일 질문: {MODERN_WAR_QUESTION}</p>
       <div className="t-compare-box" style={{ marginBottom: 10 }}>
-        <h5>1차시 · 영상 시청 후 개인 글쓰기 {pre?.submittedAt && <span style={{ color: "#8592a3", fontWeight: 400 }}>{fmtTime(pre.submittedAt)}</span>}</h5>
+        <h5>1차시 · 영상 시청 후 개인 글쓰기 {pre?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(pre.submittedAt)}</span>}</h5>
         <p>{pre?.text || "응답 없음"}</p>
       </div>
       <div className="t-compare-box post" style={{ marginBottom: 14 }}>
-        <h5>5차시 · 개인 사후 글쓰기 {post?.submittedAt && <span style={{ color: "#8592a3", fontWeight: 400 }}>{fmtTime(post.submittedAt)}</span>}</h5>
+        <h5>5차시 · 개인 사후 글쓰기 {post?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(post.submittedAt)}</span>}</h5>
         <p>{post?.text || "응답 없음"}</p>
       </div>
       <h5 style={{ margin: "0 0 6px", fontSize: 13 }}>
-        연구자 검토 항목 <span style={{ fontWeight: 400, color: "#5d6b7c" }}>(자동 평가 아님)</span>
+        연구자 검토 항목 <span style={{ fontWeight: 400, color: "var(--t-muted)" }}>(자동 평가 아님)</span>
       </h5>
       <div className="t-checks">
         {REVIEW_CHECKS.map((c) => (
@@ -183,7 +184,7 @@ function ComparePanel({ code }: { code: string }) {
         <button className="t-btn primary" onClick={save}>
           검토 저장
         </button>
-        <span style={{ fontSize: 13, color: "#1d7a45" }}>{saved}</span>
+        <span style={{ fontSize: 13, color: "var(--t-ok)" }}>{saved}</span>
         {post?.submittedAt && (
           <button
             className="t-btn small"
@@ -197,7 +198,7 @@ function ComparePanel({ code }: { code: string }) {
           </button>
         )}
       </div>
-      <p style={{ fontSize: 12.5, color: "#5d6b7c", borderTop: "1px solid #eef1f5", paddingTop: 10, marginBottom: 0 }}>
+      <p style={{ fontSize: 12.5, color: "var(--t-muted)", borderTop: "1px solid var(--t-line-soft)", paddingTop: 10, marginBottom: 0 }}>
         두 글의 차이가 곧바로 멀티 에이전트의 인과적 효과를 입증하는 것은 아닙니다. 2차시 교과서 수업과 반복 측정 등의 영향도 고려해야 합니다.
       </p>
     </div>
@@ -224,15 +225,15 @@ function TeamTab() {
             <button
               key={t.id}
               className="t-card"
-              style={{ textAlign: "left", borderColor: selected === t.id ? "#7aa2e3" : undefined, background: selected === t.id ? "#f2f7ff" : undefined }}
+              style={{ textAlign: "left", borderColor: selected === t.id ? "var(--t-accent-line)" : undefined, background: selected === t.id ? "var(--t-accent-tint)" : undefined }}
               onClick={() => setSelected(t.id)}
             >
               <div className="t-toolbar" style={{ justifyContent: "space-between", marginBottom: 4 }}>
                 <strong>{t.name}</strong>
                 {s?.submittedAt ? <span className="chip green">제출 완료</span> : started ? <span className="chip orange">작성 중</span> : <span className="chip gray">미시작</span>}
               </div>
-              <div style={{ fontSize: 12.5, color: "#5d6b7c" }}>{pairsOf(t.id)}</div>
-              <div style={{ fontSize: 12.5, color: "#5d6b7c" }}>4인 공동 논증</div>
+              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>{pairsOf(t.id)}</div>
+              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>4인 공동 논증</div>
             </button>
           );
         })}
@@ -242,7 +243,7 @@ function TeamTab() {
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <div>
               <strong style={{ fontSize: 17 }}>{team.name} · 협력 논증문</strong>
-              <div style={{ fontSize: 12.5, color: "#5d6b7c" }}>
+              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>
                 구성: {pairsOf(team.id)} / {state.caseMaterial.title}
               </div>
             </div>
@@ -276,7 +277,7 @@ function TeamTab() {
                 <tr key={f.key}>
                   <td style={{ width: 160, fontWeight: 600 }}>{f.label}</td>
                   <td style={{ whiteSpace: "pre-wrap" }}>{st?.fields[f.key]?.text || "—"}</td>
-                  <td style={{ width: 150, fontSize: 12, color: "#8592a3" }}>
+                  <td style={{ width: 150, fontSize: 12, color: "var(--t-faint)" }}>
                     {st?.fields[f.key] ? `${st.fields[f.key]!.by} · ${fmtTime(st.fields[f.key]!.updatedAt)}` : ""}
                   </td>
                 </tr>
@@ -287,7 +288,7 @@ function TeamTab() {
               </tr>
             </tbody>
           </table>
-          <p style={{ fontSize: 12.5, color: "#5d6b7c", marginBottom: 0 }}>
+          <p style={{ fontSize: 12.5, color: "var(--t-muted)", marginBottom: 0 }}>
             팀 논증문은 개인별 사후 변화 측정과 구분합니다. 이견을 근거와 함께 보존하는 결과물도 허용합니다.
           </p>
         </div>

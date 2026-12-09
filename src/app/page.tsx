@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/client";
+import { Icon } from "@/components/Icon";
 
 export default function StudentLogin() {
   const router = useRouter();
@@ -29,7 +30,7 @@ export default function StudentLogin() {
       <div className="s-card" style={{ maxWidth: 480 }}>
         <div className="s-head">
           <span className="s-brand">
-            <span aria-hidden>📖</span> History Lab
+            <span className="s-logo"><Icon name="book" size={18} /></span> History Lab
           </span>
         </div>
         <p className="s-title">역사 탐구실에 오신 것을 환영합니다</p>

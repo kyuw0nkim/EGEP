@@ -1,10 +1,11 @@
 import type { ExpertId, ReviewCheck, TeamFieldKey } from "./types";
+import type { IconName } from "@/components/Icon";
 
 /** 클라이언트와 서버가 함께 쓰는 고정 문구와 설정 */
 
 export const EXPERTS: Record<
   ExpertId,
-  { id: ExpertId; label: string; name: string; title: string; focus: string; defaultSummary: string; icon: string }
+  { id: ExpertId; label: string; name: string; title: string; focus: string; defaultSummary: string; icon: IconName }
 > = {
   politics: {
     id: "politics",
@@ -13,7 +14,7 @@ export const EXPERTS: Record<
     title: "정치사 전문가",
     focus: "국가 간 외교·동맹·팽창정책",
     defaultSummary: "국가의 팽창정책과 국제사회의 대응",
-    icon: "🏛",
+    icon: "landmark",
   },
   economy: {
     id: "economy",
@@ -22,7 +23,7 @@ export const EXPERTS: Record<
     title: "경제사 전문가",
     focus: "대공황과 경제적 불안정",
     defaultSummary: "대공황과 경제적 불안정",
-    icon: "📊",
+    icon: "chart",
   },
   society: {
     id: "society",
@@ -31,7 +32,7 @@ export const EXPERTS: Record<
     title: "사회문화사 전문가",
     focus: "민족주의·인종주의·선전과 대중 동원",
     defaultSummary: "민족주의, 인종주의, 선전과 대중 동원",
-    icon: "👥",
+    icon: "users",
   },
 };
 

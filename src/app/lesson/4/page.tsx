@@ -7,6 +7,7 @@ import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
 import { factorLabel, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
 import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 const BADGE = "4차시 · 공동 탐구";
 
@@ -116,7 +117,7 @@ export default function Lesson4() {
             className={`s-tab${step === i + 1 ? " active" : ""}${done[i] && step !== i + 1 ? " done" : ""}`}
             onClick={() => goStep(i + 1)}
           >
-            {["①", "②", "③", "④", "⑤"][i]} {label}
+            <span className="s-step-no">{i + 1}</span> {label}
           </button>
         ))}
       </nav>
@@ -151,7 +152,7 @@ interface StepProps {
 }
 
 function ExpertIcon({ id }: { id: ExpertId }) {
-  return <span aria-hidden>{EXPERTS[id].icon}</span>;
+  return <Icon name={EXPERTS[id].icon} className={`expert-${id}`} />;
 }
 
 function AuthorToggle({ members, author, setAuthor }: { members: string[]; author: string; setAuthor: (c: string) => void }) {
@@ -193,7 +194,7 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
                 <ExpertIcon id={id} />
               </div>
               <div className="name">{EXPERTS[id].label}</div>
-              <div className="sub">{l3?.visited.includes(id) ? "✓ 방문" : "방문 기록 없음"}</div>
+              <div className="sub">{l3?.visited.includes(id) ? "방문함" : "방문 기록 없음"}</div>
               {l3?.summaries[id] && (
                 <p className="s-muted" style={{ margin: "8px 0 0", textAlign: "left" }}>
                   {l3.summaries[id]}
@@ -271,7 +272,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
       </table>
 
       <div className="s-box s-guide s-section">
-        <h4>💬 탐구 안내</h4>
+        <h4><Icon name="message" /> 탐구 안내</h4>
         <p className="s-quote">&ldquo;{L4_GUIDE.compare}&rdquo;</p>
       </div>
 
@@ -457,7 +458,7 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
       )}
 
       <div className="s-box s-guide s-section">
-        <h4>💬 탐구 안내</h4>
+        <h4><Icon name="message" /> 탐구 안내</h4>
         <p className="s-quote">&ldquo;{L4_GUIDE.link}&rdquo;</p>
       </div>
 
@@ -647,7 +648,7 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
       </div>
 
       <div className="s-box s-section">
-        <h4 style={{ margin: "0 0 4px" }}>ⓘ 다음 시간 안내</h4>
+        <h4 style={{ margin: "0 0 4px" }}><Icon name="info" /> 다음 시간 안내</h4>
         <p style={{ margin: 0 }}>다음 시간에는 현대 전쟁에 대해 다시 생각하고, 새로운 전쟁 사례를 분석하게 됩니다.</p>
       </div>
 

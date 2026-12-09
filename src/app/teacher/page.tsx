@@ -21,7 +21,7 @@ export default function TeacherSetup() {
     }
   }
   const note = (key: string) =>
-    msg?.key === key ? <span style={{ fontSize: 13, color: msg.error ? "#b42318" : "#1d7a45" }}>{msg.text}</span> : null;
+    msg?.key === key ? <span style={{ fontSize: 13, color: msg.error ? "var(--t-danger)" : "var(--t-ok)" }}>{msg.text}</span> : null;
 
   return (
     <>
@@ -43,7 +43,7 @@ export default function TeacherSetup() {
           ))}
           {note("lesson")}
         </div>
-        <p style={{ fontSize: 13, color: "#5d6b7c", margin: 0 }}>
+        <p style={{ fontSize: 13, color: "var(--t-muted)", margin: 0 }}>
           학생은 학생 코드로 입장하면 여기서 연 차시 화면으로 이동합니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
         </p>
       </section>
@@ -88,9 +88,9 @@ export default function TeacherSetup() {
         {note("turns")}
       </section>
 
-      <section className="t-card t-section" style={{ borderColor: "#f1c4c0" }}>
+      <section className="t-card t-section" style={{ borderColor: "var(--t-danger-line)" }}>
         <h3 style={{ marginTop: 0 }}>전체 초기화</h3>
-        <p style={{ fontSize: 14, color: "#5d6b7c" }}>모든 학생 기록과 설정을 지우고 처음 상태로 돌립니다. 먼저 데이터를 내려받아 두세요.</p>
+        <p style={{ fontSize: 14, color: "var(--t-muted)" }}>모든 학생 기록과 설정을 지우고 처음 상태로 돌립니다. 먼저 데이터를 내려받아 두세요.</p>
         <button
           className="t-btn danger"
           onClick={() => {
@@ -119,7 +119,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
       <h3 style={{ marginTop: 0 }}>학급 명단</h3>
       <div className="t-grid2">
         <div>
-          <p style={{ fontSize: 13, color: "#5d6b7c", marginTop: 0 }}>
+          <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
             한 줄에 &lsquo;학생코드,조,팀&rsquo;. 같은 조 두 명은 3·4차시에 함께 탐구하고, 같은 팀의 두 조는 5차시에 4인 집단이 됩니다. 실명 대신 익명 코드를 써 주세요.
           </p>
           <textarea className="t-textarea" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
@@ -206,7 +206,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
                 <td>
                   {p.id}조 {r?.demo && <span className="chip gray">시연</span>}
                 </td>
-                <td>{r?.firstThought ?? <span style={{ color: "#8592a3" }}>없음</span>}</td>
+                <td>{r?.firstThought ?? <span style={{ color: "var(--t-faint)" }}>없음</span>}</td>
                 {EXPERT_IDS.map((e) => (
                   <td key={e} style={{ fontSize: 13 }}>
                     {r?.summaries[e] ?? ""}
@@ -223,7 +223,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
         </tbody>
       </table>
       {editing && (
-        <div className="t-card" style={{ marginTop: 12, background: "#fbfcfe" }}>
+        <div className="t-card" style={{ marginTop: 12, background: "var(--t-subtle)" }}>
           <h4 style={{ marginTop: 0 }}>{editing}조 3차시 기록</h4>
           <label className="t-field">
             <span>공동 첫 생각</span>
@@ -266,11 +266,11 @@ function Sources({ run, note }: { run: Run; note: Note }) {
   return (
     <section className="t-card t-section">
       <h3 style={{ marginTop: 0 }}>사료 목록</h3>
-      <p style={{ fontSize: 13, color: "#5d6b7c", marginTop: 0 }}>
+      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
         전문가 에이전트는 연결된 사료만 근거로 들고, 사료 번호를 밝혀 답합니다. 원문을 비워 두면 제목만 참고하고 내용을 지어내지 않도록 했습니다. &lsquo;공통&rsquo;은 세 전문가 모두 씁니다.
       </p>
       {list.map((s, i) => (
-        <div key={i} className="t-card" style={{ marginBottom: 10, background: "#fbfcfe" }}>
+        <div key={i} className="t-card" style={{ marginBottom: 10, background: "var(--t-subtle)" }}>
           <div className="t-toolbar">
             <input className="t-input" style={{ width: 90 }} placeholder="P-01" value={s.id} onChange={(e) => update(i, { id: e.target.value })} />
             <input className="t-input" style={{ flex: 1, minWidth: 200 }} placeholder="사료 제목" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
@@ -311,7 +311,7 @@ function TextListCard({ title, help, initial, onSave, note }: { title: string; h
   return (
     <section className="t-card">
       <h3 style={{ marginTop: 0 }}>{title}</h3>
-      <p style={{ fontSize: 13, color: "#5d6b7c", marginTop: 0 }}>{help}</p>
+      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>{help}</p>
       <textarea className="t-textarea" style={{ minHeight: 200 }} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="t-toolbar" style={{ marginTop: 8 }}>
         <button className="t-btn primary" onClick={() => onSave(text)}>
@@ -330,7 +330,7 @@ function CaseMaterial({ run, note }: { run: Run; note: Note }) {
   return (
     <section className="t-card t-section">
       <h3 style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h3>
-      <p style={{ fontSize: 13, color: "#5d6b7c", marginTop: 0 }}>
+      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
         학생이 개인 사후 응답을 제출하고 교사가 협력 논증 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
       </p>
       <input className="t-input" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />

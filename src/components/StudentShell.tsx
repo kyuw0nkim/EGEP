@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { Icon } from "@/components/Icon";
 
 export function StudentShell({
   badge,
@@ -23,7 +24,7 @@ export function StudentShell({
       <div className="s-card">
         <div className="s-head">
           <Link href="/lesson" className="s-brand" style={{ textDecoration: "none" }}>
-            <span aria-hidden>📖</span> History Lab
+            <span className="s-logo"><Icon name="book" size={18} /></span> History Lab
           </Link>
           <div className="s-row">
             {code && (

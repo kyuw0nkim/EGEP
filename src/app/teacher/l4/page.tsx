@@ -213,7 +213,7 @@ function PairDetail({ pairId }: { pairId: string }) {
             l4.links.map((l) => (
               <p key={l.id}>
                 {factorLabel(state.factors, l.a)} → {factorLabel(state.factors, l.b)}
-                {l.reason && <span style={{ color: "#5d6b7c" }}> · {l.reason}</span>}
+                {l.reason && <span style={{ color: "var(--t-muted)" }}> · {l.reason}</span>}
               </p>
             ))
           )}

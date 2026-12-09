@@ -6,6 +6,7 @@ import { useState } from "react";
 import { TeacherCtx, type TeacherState } from "@/components/TeacherContext";
 import { api, usePolling } from "@/lib/client";
 import { LESSON_TITLES } from "@/lib/constants";
+import { Icon } from "@/components/Icon";
 
 const NAV = [
   { href: "/teacher", label: "수업 설정" },
@@ -36,8 +37,13 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       <div className="t-layout">
         <aside className="t-side">
           <div className="t-logo">
-            HISTORY LAB
-            <small>TEACHER DASHBOARD</small>
+            <span className="t-logo-mark">
+              <Icon name="book" size={18} />
+            </span>
+            <span>
+              HISTORY LAB
+              <small>TEACHER DASHBOARD</small>
+            </span>
           </div>
           <h6>수업 운영</h6>
           {NAV.map((n) => (
@@ -95,8 +101,8 @@ function TeacherLogin({ onDone }: { onDone: () => Promise<void> }) {
           autoFocus
         />
         <button className="t-btn primary">로그인</button>
-        {error && <p style={{ color: "#b42318", margin: 0 }}>{error}</p>}
-        <Link href="/" style={{ fontSize: 13, color: "#5d6b7c" }}>
+        {error && <p style={{ color: "var(--t-danger)", margin: 0 }}>{error}</p>}
+        <Link href="/" style={{ fontSize: 13, color: "var(--t-muted)" }}>
           학생 화면으로
         </Link>
       </form>

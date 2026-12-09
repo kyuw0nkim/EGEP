@@ -6,6 +6,7 @@ import { MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION, TEAM_FI
 import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
 import { useMe } from "@/lib/useMe";
 import type { L5Team, TeamFieldKey, Writing } from "@/lib/types";
+import { Icon } from "@/components/Icon";
 
 const BADGE = "5차시 · 사후 탐구";
 
@@ -105,7 +106,7 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
         </>
       )}
       <div className="s-section">
-        <h3>🔒 1차시 응답은 아직 공개되지 않습니다</h3>
+        <h3 className="s-icon-head"><Icon name="lock" /> 1차시 응답은 아직 공개되지 않습니다</h3>
         <p className="s-muted" style={{ marginTop: 0 }}>
           먼저 자신의 생각을 혼자서 작성해 주세요. 친구와 상의하지 않고 지금 생각을 그대로 쓰면 됩니다.
         </p>
@@ -214,7 +215,7 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
       </p>
 
       <div className="s-box">
-        <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>📄 {view.caseMaterial?.title || "사례 자료"}</h3>
+        <h3 className="s-icon-head" style={{ margin: "0 0 8px", fontSize: 16 }}><Icon name="file" /> {view.caseMaterial?.title || "사례 자료"}</h3>
         {view.caseMaterial?.body.trim() ? (
           <p className="s-pre">{view.caseMaterial.body}</p>
         ) : (
