@@ -2,24 +2,37 @@
 
 import { useEffect, useState } from "react";
 import { Stat } from "@/components/Stat";
-import { useTeacher } from "@/components/TeacherContext";
+import { useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
+import { useConfirm } from "@/components/Feedback";
 import { fmtTime } from "@/lib/client";
 import { MODERN_WAR_QUESTION, REVIEW_CHECKS, TEAM_FIELDS } from "@/lib/constants";
-import { teacherUpdate } from "@/lib/teacherApi";
 import type { ReviewCheck, Settings } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
 /** T5 관점 변화 및 협력 논증 대시보드 */
 export default function TeacherL5() {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const act = useTeacherAction();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<"individual" | "team">("individual");
   const s = state.settings;
   const postCount = state.students.filter((st) => state.l5Individual[st.code]?.submittedAt).length;
   const teamDone = state.teams.filter((t) => state.l5Teams[t.id]?.submittedAt).length;
 
-  async function setFlag(patch: Partial<Settings>) {
-    await teacherUpdate({ action: "settings", patch });
-    await reload();
+  async function setFlag(patch: Partial<Settings>, okMessage?: string) {
+    await act({ action: "settings", patch }, okMessage);
+  }
+
+  async function toggleClosed() {
+    if (!s.l5IndividualClosed) {
+      const ok = await confirm({
+        title: "개인 응답을 마감할까요?",
+        body: <p>마감하면 아직 제출하지 않은 학생은 더 이상 제출할 수 없습니다. ({postCount}/{state.students.length}명 제출)</p>,
+        confirmLabel: "마감하기",
+      });
+      if (!ok) return;
+    }
+    await setFlag({ l5IndividualClosed: !s.l5IndividualClosed }, s.l5IndividualClosed ? "개인 응답을 다시 받습니다." : "개인 응답을 마감했습니다.");
   }
 
   return (
@@ -38,7 +51,7 @@ export default function TeacherL5() {
       </div>
 
       <div className="t-card t-question">
-        <div className="icon"><Icon name="compare" size={22} /></div>
+        <div className="icon" aria-hidden><Icon name="compare" size={22} /></div>
         <div>
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
@@ -49,12 +62,12 @@ export default function TeacherL5() {
       </div>
 
       <div className="t-card" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0, fontSize: 16 }}>수업 진행 순서</h3>
+        <h2 style={{ marginTop: 0, fontSize: 16 }}>수업 진행 순서</h2>
         <div className="t-toolbar" style={{ marginBottom: 0 }}>
-          <button className={`t-btn${s.l5IndividualClosed ? "" : " primary"}`} onClick={() => setFlag({ l5IndividualClosed: !s.l5IndividualClosed })}>
+          <button className={`t-btn${s.l5IndividualClosed ? "" : " primary"}`} onClick={toggleClosed}>
             {s.l5IndividualClosed ? "① 개인 응답 다시 받기" : "① 개인 응답 마감"}
           </button>
-          <button className={`t-btn${s.l5TeamOpen ? "" : " primary"}`} onClick={() => setFlag({ l5TeamOpen: !s.l5TeamOpen })}>
+          <button className={`t-btn${s.l5TeamOpen ? "" : " primary"}`} onClick={() => setFlag({ l5TeamOpen: !s.l5TeamOpen }, s.l5TeamOpen ? "4인 협력 단계를 닫았습니다." : "4인 협력 단계를 열었습니다.")}>
             {s.l5TeamOpen ? "② 4인 협력 단계 닫기" : "② 4인 협력 단계 열기"}
           </button>
           <label className="t-switch">
@@ -62,16 +75,16 @@ export default function TeacherL5() {
             제출한 학생에게 자기 1차시 응답 보여주기
           </label>
         </div>
-        <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "10px 0 0" }}>
+        <p className="t-help" style={{ margin: "10px 0 0" }}>
           학생은 개인 응답을 제출해야 사례 자료와 팀 글쓰기 화면을 볼 수 있습니다. 협력 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
         </p>
       </div>
 
-      <div className="t-pills">
-        <button className={tab === "individual" ? "active" : ""} onClick={() => setTab("individual")}>
+      <div className="t-pills" role="group" aria-label="보기 전환">
+        <button className={tab === "individual" ? "active" : ""} aria-pressed={tab === "individual"} onClick={() => setTab("individual")}>
           ① 개인별 사전·사후 응답
         </button>
-        <button className={tab === "team" ? "active" : ""} onClick={() => setTab("team")}>
+        <button className={tab === "team" ? "active" : ""} aria-pressed={tab === "team"} onClick={() => setTab("team")}>
           ② 4인 협력 논증문
         </button>
       </div>
@@ -105,6 +118,7 @@ function IndividualTab() {
             <strong>학생별 제출 현황</strong>
             <span style={{ fontSize: 12, color: "var(--t-muted)" }}>익명 학생 코드 · 2인 조와 연결</span>
           </div>
+          <div className="t-table-wrap" style={{ border: 0, borderRadius: 0 }}>
           <table className="t-table">
             <thead>
               <tr>
@@ -118,7 +132,19 @@ function IndividualTab() {
               {state.students.map((st) => (
                 <tr key={st.code} className={`clickable${selected === st.code ? " selected" : ""}`} onClick={() => setSelected(st.code)}>
                   <td>
-                    <strong style={{ color: "var(--t-brand-ink)" }}>{st.code}</strong>
+                    <button
+                      type="button"
+                      className="t-row-btn"
+                      style={{ color: "var(--t-brand-ink)" }}
+                      aria-pressed={selected === st.code}
+                      aria-label={`${st.code} 응답 비교 보기`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelected(st.code);
+                      }}
+                    >
+                      {st.code}
+                    </button>
                   </td>
                   <td>{st.pair}조</td>
                   <td>{chip(state.l1[st.code]?.submittedAt, !!state.l1[st.code])}</td>
@@ -127,6 +153,7 @@ function IndividualTab() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
         {selected && <ComparePanel key={selected} code={selected} />}
       </div>
@@ -135,7 +162,9 @@ function IndividualTab() {
 }
 
 function ComparePanel({ code }: { code: string }) {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const act = useTeacherAction();
+  const reopen = useReopen();
   const student = state.students.find((s) => s.code === code);
   const review = state.reviews[code];
   const [checks, setChecks] = useState<Partial<Record<ReviewCheck, boolean>>>(review?.checks ?? {});
@@ -144,9 +173,7 @@ function ComparePanel({ code }: { code: string }) {
   useEffect(() => setSaved(""), [checks, memo]);
 
   async function save() {
-    await teacherUpdate({ action: "review", code, checks, memo });
-    await reload();
-    setSaved("저장했습니다.");
+    if (await act({ action: "review", code, checks, memo })) setSaved("저장했습니다.");
   }
 
   const pre = state.l1[code];
@@ -154,23 +181,23 @@ function ComparePanel({ code }: { code: string }) {
   return (
     <div className="t-card" style={{ alignSelf: "start" }}>
       <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
-        <strong>개인 응답 비교</strong>
+        <h2 style={{ margin: 0, fontSize: 16 }}>개인 응답 비교</h2>
         <span style={{ fontSize: 12, color: "var(--t-muted)" }}>
           {code} · {student?.pair}조
         </span>
       </div>
       <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "0 0 8px" }}>동일 질문: {MODERN_WAR_QUESTION}</p>
       <div className="t-compare-box" style={{ marginBottom: 10 }}>
-        <h5>1차시 · 영상 시청 후 개인 글쓰기 {pre?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(pre.submittedAt)}</span>}</h5>
+        <h3>1차시 · 영상 시청 후 개인 글쓰기 {pre?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(pre.submittedAt)}</span>}</h3>
         <p>{pre?.text || "응답 없음"}</p>
       </div>
       <div className="t-compare-box post" style={{ marginBottom: 14 }}>
-        <h5>5차시 · 개인 사후 글쓰기 {post?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(post.submittedAt)}</span>}</h5>
+        <h3>5차시 · 개인 사후 글쓰기 {post?.submittedAt && <span style={{ color: "var(--t-faint)", fontWeight: 400 }}>{fmtTime(post.submittedAt)}</span>}</h3>
         <p>{post?.text || "응답 없음"}</p>
       </div>
-      <h5 style={{ margin: "0 0 6px", fontSize: 13 }}>
+      <h3 style={{ margin: "0 0 6px", fontSize: 13 }}>
         연구자 검토 항목 <span style={{ fontWeight: 400, color: "var(--t-muted)" }}>(자동 평가 아님)</span>
-      </h5>
+      </h3>
       <div className="t-checks">
         {REVIEW_CHECKS.map((c) => (
           <label key={c.key}>
@@ -179,20 +206,16 @@ function ComparePanel({ code }: { code: string }) {
           </label>
         ))}
       </div>
-      <textarea className="t-textarea" style={{ minHeight: 70, marginTop: 10 }} placeholder="연구자 메모" value={memo} onChange={(e) => setMemo(e.target.value)} />
+      <textarea className="t-textarea" aria-label="연구자 메모" style={{ minHeight: 70, marginTop: 10 }} placeholder="연구자 메모" value={memo} onChange={(e) => setMemo(e.target.value)} />
       <div className="t-toolbar" style={{ marginTop: 8 }}>
         <button className="t-btn primary" onClick={save}>
           검토 저장
         </button>
-        <span style={{ fontSize: 13, color: "var(--t-ok)" }}>{saved}</span>
+        <span className="t-msg ok" role="status">{saved}</span>
         {post?.submittedAt && (
           <button
             className="t-btn small"
-            onClick={async () => {
-              if (!confirm(`${code} 학생이 5차시 개인 응답을 다시 고칠 수 있게 할까요?`)) return;
-              await teacherUpdate({ action: "reopen", kind: "l5i", id: code });
-              await reload();
-            }}
+            onClick={() => void reopen("l5i", code, `${code} 학생`, "5차시 개인 응답의")}
           >
             제출 취소
           </button>
@@ -206,7 +229,8 @@ function ComparePanel({ code }: { code: string }) {
 }
 
 function TeamTab() {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const reopen = useReopen();
   const [selected, setSelected] = useState(state.teams[0]?.id ?? "");
   const team = state.teams.find((t) => t.id === selected);
   const st = team ? state.l5Teams[team.id] : undefined;
@@ -225,6 +249,7 @@ function TeamTab() {
             <button
               key={t.id}
               className="t-card"
+              aria-pressed={selected === t.id}
               style={{ textAlign: "left", borderColor: selected === t.id ? "var(--t-accent-line)" : undefined, background: selected === t.id ? "var(--t-accent-tint)" : undefined }}
               onClick={() => setSelected(t.id)}
             >
@@ -242,7 +267,7 @@ function TeamTab() {
         <div className="t-card">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <div>
-              <strong style={{ fontSize: 17 }}>{team.name} · 협력 논증문</strong>
+              <h2 style={{ margin: 0, fontSize: 17 }}>{team.name} · 협력 논증문</h2>
               <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>
                 구성: {pairsOf(team.id)} / {state.caseMaterial.title}
               </div>
@@ -253,11 +278,7 @@ function TeamTab() {
                   <span className="chip green">제출 완료 · {fmtTime(st.submittedAt)}</span>
                   <button
                     className="t-btn small"
-                    onClick={async () => {
-                      if (!confirm(`${team.name}이 논증문을 다시 고칠 수 있게 할까요?`)) return;
-                      await teacherUpdate({ action: "reopen", kind: "l5t", id: team.id });
-                      await reload();
-                    }}
+                    onClick={() => void reopen("l5t", team.id, team.name, "5차시 팀 논증문의")}
                   >
                     다시 열기
                   </button>
@@ -268,7 +289,7 @@ function TeamTab() {
             </span>
           </div>
           <div className="t-compare-box" style={{ margin: "10px 0 6px" }}>
-            <h5>공동 논증문</h5>
+            <h3>공동 논증문</h3>
             <p>{st?.fields.argument?.text || "—"}</p>
           </div>
           <table className="t-table">

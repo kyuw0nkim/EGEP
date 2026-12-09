@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, useDocumentTitle } from "@/lib/client";
 import { Icon } from "@/components/Icon";
+import { OfflineBanner } from "@/components/Status";
 
 export function StudentShell({
   badge,
@@ -15,27 +16,37 @@ export function StudentShell({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  useDocumentTitle(badge);
   async function logout() {
     await api("/api/auth/logout", {});
     router.push("/");
   }
   return (
     <div className="student-bg">
+      <a className="skip-link" href="#main">
+        본문으로 건너뛰기
+      </a>
+      <OfflineBanner />
       <div className="s-card">
-        <div className="s-head">
+        <header className="s-head">
           <Link href="/lesson" className="s-brand" style={{ textDecoration: "none" }}>
-            <span className="s-logo"><Icon name="book" size={18} /></span> History Lab
+            <span className="s-logo">
+              <Icon name="book" size={18} />
+            </span>{" "}
+            History Lab
           </Link>
           <div className="s-row">
             {code && (
-              <button className="btn-ghost" onClick={logout} title="다른 학생 코드로 입장">
-                {code} · 나가기
+              <button className="btn-ghost" onClick={logout}>
+                {code} · 나가기<span className="sr-only"> (다른 학생 코드로 입장)</span>
               </button>
             )}
             <span className="s-badge">{badge}</span>
           </div>
-        </div>
-        {children}
+        </header>
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </div>
   );
@@ -45,20 +56,26 @@ export function StudentShell({
 export function NotActive({ code, badge }: { code?: string; badge: string }) {
   return (
     <StudentShell badge={badge} code={code}>
-      <p className="s-title">지금은 이 활동 시간이 아닙니다.</p>
+      <h1 className="s-title">지금은 이 활동 시간이 아닙니다.</h1>
       <p className="s-lead">선생님이 활동을 열면 시작할 수 있습니다.</p>
-      <Link href="/lesson" className="btn-secondary" style={{ textDecoration: "none", display: "inline-block" }}>
+      <Link href="/lesson" className="btn-secondary btn-link">
         오늘의 활동으로 가기
       </Link>
     </StudentShell>
   );
 }
 
+/** 불러오는 동안 카드 모양을 먼저 보여줘서 화면이 갑자기 튀지 않게 한다. */
 export function Loading() {
   return (
     <div className="student-bg">
-      <div className="s-card">
-        <p className="s-muted">불러오는 중…</p>
+      <div className="s-card" role="status" aria-live="polite" aria-busy="true">
+        <span className="sr-only">불러오는 중…</span>
+        <div className="skeleton" style={{ width: 150, height: 28, marginBottom: 22 }} aria-hidden />
+        <div className="skeleton" style={{ width: "62%", height: 26, marginBottom: 12 }} aria-hidden />
+        <div className="skeleton" style={{ width: "90%", height: 16, marginBottom: 8 }} aria-hidden />
+        <div className="skeleton" style={{ width: "74%", height: 16, marginBottom: 22 }} aria-hidden />
+        <div className="skeleton" style={{ width: "100%", height: 140 }} aria-hidden />
       </div>
     </div>
   );

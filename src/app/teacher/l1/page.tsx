@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { Stat } from "@/components/Stat";
-import { useTeacher } from "@/components/TeacherContext";
+import { useReopen, useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
 import { MODERN_WAR_QUESTION } from "@/lib/constants";
-import { teacherUpdate } from "@/lib/teacherApi";
 
 /** T1 1차시 사전 글쓰기 제출 현황 */
 export default function TeacherL1() {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const reopen = useReopen();
   const [open, setOpen] = useState<string | null>(null);
   const submitted = state.students.filter((s) => state.l1[s.code]?.submittedAt).length;
   const writing = state.students.filter((s) => state.l1[s.code] && !state.l1[s.code].submittedAt).length;
@@ -26,13 +26,14 @@ export default function TeacherL1() {
         <Stat label="미입장" value={state.students.length - submitted - writing} />
       </div>
       <div className="t-card t-question">
-        <div className="icon">?</div>
+        <div className="icon" aria-hidden>?</div>
         <div>
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
           <div className="d">이 화면에서는 정치·경제·사회문화 범주를 학생에게 보여주지 않습니다.</div>
         </div>
       </div>
+      <div className="t-table-wrap">
       <table className="t-table">
         <thead>
           <tr>
@@ -41,7 +42,7 @@ export default function TeacherL1() {
             <th style={{ width: 110 }}>상태</th>
             <th>응답</th>
             <th style={{ width: 120 }}>제출 시각</th>
-            <th style={{ width: 90 }} />
+            <th style={{ width: 90 }}><span className="sr-only">작업</span></th>
           </tr>
         </thead>
         <tbody>
@@ -49,7 +50,20 @@ export default function TeacherL1() {
             const w = state.l1[s.code];
             return (
               <tr key={s.code} className="clickable" onClick={() => setOpen(open === s.code ? null : s.code)}>
-                <td><strong>{s.code}</strong></td>
+                <td>
+                  <button
+                    type="button"
+                    className="t-row-btn"
+                    aria-expanded={open === s.code}
+                    aria-label={`${s.code} 응답 ${open === s.code ? "접기" : "펼쳐 보기"}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setOpen(open === s.code ? null : s.code);
+                    }}
+                  >
+                    <span className="chev" aria-hidden>▶</span> {s.code}
+                  </button>
+                </td>
                 <td>{s.pair}조</td>
                 <td>
                   {w?.submittedAt ? <span className="chip green">제출</span> : w ? <span className="chip orange">작성 중</span> : <span className="chip gray">미입장</span>}
@@ -62,11 +76,10 @@ export default function TeacherL1() {
                   {w?.submittedAt && (
                     <button
                       className="t-btn small"
-                      onClick={async (e) => {
+                      aria-label={`${s.code} 학생 응답 다시 열기`}
+                      onClick={(e) => {
                         e.stopPropagation();
-                        if (!confirm(`${s.code} 학생이 응답을 다시 고칠 수 있게 할까요?`)) return;
-                        await teacherUpdate({ action: "reopen", kind: "l1", id: s.code });
-                        await reload();
+                        void reopen("l1", s.code, `${s.code} 학생`, "1차시 응답의");
                       }}
                     >
                       다시 열기
@@ -78,6 +91,7 @@ export default function TeacherL1() {
           })}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

@@ -3,14 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/lib/client";
+import { api, useDocumentTitle } from "@/lib/client";
 import { Icon } from "@/components/Icon";
+import { OfflineBanner } from "@/components/Status";
 
 export default function StudentLogin() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useDocumentTitle("");
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,35 +29,54 @@ export default function StudentLogin() {
 
   return (
     <div className="student-bg">
+      <OfflineBanner />
       <div className="s-card" style={{ maxWidth: 480 }}>
-        <div className="s-head">
+        <header className="s-head">
           <span className="s-brand">
-            <span className="s-logo"><Icon name="book" size={18} /></span> History Lab
+            <span className="s-logo">
+              <Icon name="book" size={18} />
+            </span>{" "}
+            History Lab
           </span>
-        </div>
-        <p className="s-title">역사 탐구실에 오신 것을 환영합니다</p>
-        <p className="s-lead">선생님께 받은 학생 코드를 입력하세요.</p>
-        <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
-          <label className="sr-only" htmlFor="code">
-            학생 코드
-          </label>
-          <input
-            id="code"
-            className="s-input"
-            placeholder="학생 코드 입력 (예: S01)"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            autoComplete="off"
-            autoFocus
-          />
-          <button className="btn-primary" disabled={!code.trim() || busy}>
-            입장하기 →
-          </button>
-          {error && <p className="s-error">{error}</p>}
-        </form>
-        <p className="s-foot">
-          <Link href="/teacher">교사용 화면</Link>
-        </p>
+        </header>
+        <main>
+          <h1 className="s-title">역사 탐구실에 오신 것을 환영합니다</h1>
+          <p className="s-lead">선생님께 받은 학생 코드를 입력하세요.</p>
+          <form onSubmit={submit} style={{ display: "grid", gap: 12 }} noValidate>
+            <label className="s-field-label" htmlFor="code">
+              <span style={{ fontWeight: 600 }}>학생 코드</span>
+              <input
+                id="code"
+                className="s-input"
+                placeholder="예: S01"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  if (error) setError("");
+                }}
+                autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "code-error" : "code-hint"}
+              />
+            </label>
+            <span id="code-hint" className="s-hint" style={{ marginTop: -6 }}>
+              대문자·소문자는 구분하지 않아요.
+            </span>
+            <button className="btn-primary" disabled={!code.trim() || busy}>
+              {busy ? "입장하는 중…" : "입장하기 →"}
+            </button>
+            <p id="code-error" className="s-error" role="alert" hidden={!error} style={{ margin: 0 }}>
+              {error}
+            </p>
+          </form>
+          <p className="s-foot">
+            <Link href="/teacher">교사용 화면</Link>
+          </p>
+        </main>
       </div>
     </div>
   );

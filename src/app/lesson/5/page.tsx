@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
 import { MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION, TEAM_FIELDS } from "@/lib/constants";
-import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
+import { api, fmtTime, useAutosave, useLeaveWarning } from "@/lib/client";
+import { useConfirm } from "@/components/Feedback";
+import { SaveState } from "@/components/Status";
 import { useMe } from "@/lib/useMe";
 import type { L5Team, TeamFieldKey, Writing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
@@ -62,12 +64,20 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
   const [text, setText] = useState(view.individual?.text ?? "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const autosave = useAutosave(async (v) => {
     await api("/api/l5", { action: "saveIndividual", text: v });
   });
+  useLeaveWarning(autosave.status === "pending" || autosave.status === "error");
 
   async function submit() {
-    if (!confirm("제출하면 더 이상 고칠 수 없습니다. 제출할까요?")) return;
+    const ok = await confirm({
+      title: "지금 제출할까요?",
+      body: <p>제출하면 더 이상 고칠 수 없습니다. 다 썼는지 한 번 더 읽어 보세요.</p>,
+      confirmLabel: "제출하기",
+      cancelLabel: "더 고쳐 쓸게요",
+    });
+    if (!ok) return;
     autosave.cancel();
     setBusy(true);
     setError("");
@@ -84,14 +94,18 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
     <>
       <p className="s-kicker">STEP 1 · 나의 두 번째 생각</p>
       <h1 className="s-title">{MODERN_WAR_QUESTION}</h1>
-      <p className="s-lead">{MODERN_WAR_PROMPT}</p>
+      <p className="s-lead" id="l5-prompt">
+        {MODERN_WAR_PROMPT}
+      </p>
       {view.individualClosed ? (
-        <p className="s-error">개인 응답 제출이 마감되었습니다. 선생님께 말씀해 주세요.</p>
+        <p className="s-error" role="alert">개인 응답 제출이 마감되었습니다. 선생님께 말씀해 주세요.</p>
       ) : (
         <>
           <textarea
             className="s-textarea"
             rows={9}
+            aria-label={MODERN_WAR_QUESTION}
+            aria-describedby="l5-prompt"
             placeholder={MODERN_WAR_PLACEHOLDER}
             value={text}
             onChange={(e) => {
@@ -100,21 +114,26 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
             }}
           />
           <div className="s-between" style={{ margin: "6px 2px 0" }}>
-            <span className="s-muted">{saveLabel(autosave.status)}</span>
+            <SaveState status={autosave.status} onRetry={autosave.retry} />
             <span className="s-muted">{text.length}자</span>
           </div>
         </>
       )}
       <div className="s-section">
-        <h3 className="s-icon-head"><Icon name="lock" /> 1차시 응답은 아직 공개되지 않습니다</h3>
+        <h2 className="s-icon-head"><Icon name="lock" /> 1차시 응답은 아직 공개되지 않습니다</h2>
         <p className="s-muted" style={{ marginTop: 0 }}>
           먼저 자신의 생각을 혼자서 작성해 주세요. 친구와 상의하지 않고 지금 생각을 그대로 쓰면 됩니다.
         </p>
       </div>
       <button className="btn-primary" onClick={submit} disabled={busy || view.individualClosed || text.trim().length < 10}>
-        나의 두 번째 생각 제출하기
+        {busy ? "제출하는 중…" : "나의 두 번째 생각 제출하기"}
       </button>
-      {error && <p className="s-error">{error}</p>}
+      {!view.individualClosed && text.trim().length < 10 && (
+        <p className="s-hint" style={{ margin: "8px 2px 0" }}>
+          10자 이상 쓰면 제출할 수 있어요. ({text.trim().length}/10)
+        </p>
+      )}
+      {error && <p className="s-error" role="alert">{error}</p>}
     </>
   );
 }
@@ -125,15 +144,18 @@ function AfterIndividual({ view }: { view: L5View }) {
     <>
       <p className="s-kicker">STEP 1 · 제출 완료</p>
       <h1 className="s-title">두 번째 생각을 제출했습니다.</h1>
-      <p className="s-lead">{fmtTime(view.individual?.submittedAt)}에 제출했습니다. 선생님이 다음 활동을 열면 자동으로 이어집니다.</p>
+      <p className="s-lead" role="status">
+        <span className="s-pulse" aria-hidden />
+        {fmtTime(view.individual?.submittedAt)}에 제출했습니다. 선생님이 다음 활동을 열면 자동으로 이어집니다. 이 화면을 그대로 두세요.
+      </p>
       {view.pre ? (
         <div className="s-two">
           <div className="s-box">
-            <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>1차시 · 나의 첫 번째 생각</h3>
+            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>1차시 · 나의 첫 번째 생각</h2>
             <p className="s-pre">{view.pre.text}</p>
           </div>
           <div className="s-box">
-            <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>5차시 · 나의 두 번째 생각</h3>
+            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>5차시 · 나의 두 번째 생각</h2>
             <p className="s-pre">{view.individual?.text}</p>
           </div>
         </div>
@@ -155,12 +177,15 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
   const dirty = useRef<Set<TeamFieldKey>>(new Set());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const keyRef = useRef<TeamFieldKey>("argument");
-  const autosave = useAutosave(async (v) => {
-    const key = keyRef.current;
+  const confirm = useConfirm();
+  // 칸마다 가장 최근에 입력한 값. 저장하는 사이 더 입력했다면 '고치는 중' 표시를 지우지 않기 위해 쓴다.
+  const latest = useRef<Partial<Record<TeamFieldKey, string>>>({});
+  const autosave = useAutosave(async (v, k) => {
+    const key = k as TeamFieldKey;
     await api("/api/l5", { action: "saveTeamField", key, text: v });
-    dirty.current.delete(key);
+    if (latest.current[key] === v) dirty.current.delete(key);
   }, 700);
+  useLeaveWarning(autosave.status === "pending" || autosave.status === "error");
 
   // 같은 팀이 여러 기기로 쓰므로, 지금 고치고 있지 않은 칸은 4초마다 팀의 최신 내용으로 바꾼다.
   useEffect(() => {
@@ -185,15 +210,25 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
   }, [onChange]);
 
   function edit(key: TeamFieldKey, value: string) {
-    if (keyRef.current !== key) void autosave.flush();
-    keyRef.current = key;
     dirty.current.add(key);
+    latest.current[key] = value;
     setValues((v) => ({ ...v, [key]: value }));
-    autosave.schedule(value);
+    autosave.schedule(value, key);
   }
 
   async function submit() {
-    if (!confirm("팀 논증문을 제출할까요? 제출하면 팀 모두 더 이상 고칠 수 없습니다.")) return;
+    const ok = await confirm({
+      title: "팀 논증문을 제출할까요?",
+      body: (
+        <>
+          <p>제출하면 팀 네 사람 모두 더 이상 고칠 수 없습니다.</p>
+          <p>의견이 갈린 부분도 근거와 함께 적혀 있는지 확인해 보세요.</p>
+        </>
+      ),
+      confirmLabel: "제출하기",
+      cancelLabel: "더 고쳐 쓸게요",
+    });
+    if (!ok) return;
     setBusy(true);
     setError("");
     try {
@@ -215,7 +250,7 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
       </p>
 
       <div className="s-box">
-        <h3 className="s-icon-head" style={{ margin: "0 0 8px", fontSize: 16 }}><Icon name="file" /> {view.caseMaterial?.title || "사례 자료"}</h3>
+        <h2 className="s-icon-head" style={{ margin: "0 0 8px", fontSize: 16 }}><Icon name="file" /> {view.caseMaterial?.title || "사례 자료"}</h2>
         {view.caseMaterial?.body.trim() ? (
           <p className="s-pre">{view.caseMaterial.body}</p>
         ) : (
@@ -230,18 +265,22 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
         return (
           <div key={f.key} className="s-section">
             <div className="s-between">
-              <h3 style={{ margin: 0 }}>{f.label}</h3>
+              <h2 style={{ margin: 0 }} id={`tf-${f.key}`}>
+                {f.label}
+              </h2>
               {meta && (
                 <span className="s-muted">
                   마지막 수정 {meta.by} · {fmtTime(meta.updatedAt)}
                 </span>
               )}
             </div>
-            <p className="s-muted" style={{ margin: "2px 0 8px" }}>
+            <p className="s-muted" style={{ margin: "2px 0 8px" }} id={`tf-${f.key}-hint`}>
               {f.hint}
             </p>
             <textarea
               className="s-textarea"
+              aria-labelledby={`tf-${f.key}`}
+              aria-describedby={`tf-${f.key}-hint`}
               rows={f.rows}
               style={f.rows < 4 ? { minHeight: 70 } : undefined}
               value={values[f.key]}
@@ -258,20 +297,30 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
       })}
 
       <div className="s-section">
-        <p className="s-muted" style={{ minHeight: 22 }}>
-          {saveLabel(autosave.status)}
-          {autosave.status !== "idle" ? " · " : ""}한 칸은 한 사람씩 쓰는 것이 좋습니다.
+        <p style={{ minHeight: 22, margin: "0 0 8px" }}>
+          <SaveState
+            status={autosave.status}
+            onRetry={autosave.retry}
+            extra={<span className="s-muted">{autosave.status !== "idle" ? " · " : ""}한 칸은 한 사람씩 쓰는 것이 좋습니다.</span>}
+          />
         </p>
         {submitted ? (
-          <p className="s-ok">
+          <p className="s-ok" role="status">
             {fmtTime(team.state.submittedAt)}에 {team.state.submittedBy} 학생이 팀 논증문을 제출했습니다.
           </p>
         ) : (
-          <button className="btn-primary" onClick={submit} disabled={busy || !values.argument.trim() || !values.claim.trim()}>
-            팀 논증문 제출하기
-          </button>
+          <>
+            <button className="btn-primary" onClick={submit} disabled={busy || !values.argument.trim() || !values.claim.trim()}>
+              {busy ? "제출하는 중…" : "팀 논증문 제출하기"}
+            </button>
+            {(!values.argument.trim() || !values.claim.trim()) && (
+              <p className="s-hint" style={{ margin: "8px 2px 0" }}>
+                &lsquo;공동 논증문&rsquo;과 &lsquo;핵심 주장&rsquo;을 쓰면 제출할 수 있어요.
+              </p>
+            )}
+          </>
         )}
-        {error && <p className="s-error">{error}</p>}
+        {error && <p className="s-error" role="alert">{error}</p>}
       </div>
     </>
   );

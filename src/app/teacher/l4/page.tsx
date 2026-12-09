@@ -2,15 +2,16 @@
 
 import { useMemo, useState } from "react";
 import { Stat } from "@/components/Stat";
-import { useTeacher } from "@/components/TeacherContext";
+import { useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
 import { EXPERTS, L4_STEPS, WW2_QUESTION } from "@/lib/constants";
 import { factorLabel, perspectiveTags } from "@/lib/logic";
-import { teacherUpdate } from "@/lib/teacherApi";
 
 /** T4 역사적 설명문 공유 게시판 */
 export default function TeacherL4() {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const act = useTeacherAction();
+  const reopen = useReopen();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [compare, setCompare] = useState<string[]>([]);
@@ -38,8 +39,7 @@ export default function TeacherL4() {
   );
 
   async function togglePublish(v: boolean) {
-    await teacherUpdate({ action: "settings", patch: { boardPublished: v } });
-    await reload();
+    await act({ action: "settings", patch: { boardPublished: v } }, v ? "학생에게 게시판을 공개했습니다." : "게시판을 비공개로 바꿨습니다.");
   }
 
   function toggleCompare(id: string) {
@@ -62,7 +62,7 @@ export default function TeacherL4() {
       </div>
 
       <div className="t-card t-question">
-        <div className="icon">?</div>
+        <div className="icon" aria-hidden>?</div>
         <div>
           <div className="k">공동 탐구 질문</div>
           <div className="q">{WW2_QUESTION}</div>
@@ -71,8 +71,8 @@ export default function TeacherL4() {
       </div>
 
       <div className="t-toolbar">
-        <input className="t-input" placeholder="조 번호 또는 설명 내용 검색" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 240 }} />
-        <select className="t-select" value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <input className="t-input" type="search" aria-label="조 번호 또는 설명 내용 검색" placeholder="조 번호 또는 설명 내용 검색" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 240 }} />
+        <select className="t-select" aria-label="조 선택" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="">전체 조</option>
           {state.pairs.map((p) => (
             <option key={p.id} value={p.id}>
@@ -94,7 +94,7 @@ export default function TeacherL4() {
       {showCompare && compare.length === 2 && (
         <div className="t-card" style={{ marginBottom: 16 }}>
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
-            <strong>설명문 비교</strong>
+            <h2 style={{ margin: 0, fontSize: 16 }}>설명문 비교</h2>
             <button className="t-btn small" onClick={() => setShowCompare(false)}>
               닫기
             </button>
@@ -104,9 +104,9 @@ export default function TeacherL4() {
               const p = posts.find((x) => x.pairId === id)!;
               return (
                 <div key={id} className="t-compare-box">
-                  <h5>
+                  <h3>
                     {id}조 {p.tags.map((t) => <span key={t} className="tag">{EXPERTS[t].label}</span>)}
-                  </h5>
+                  </h3>
                   <p>{p.text || p.l4?.draft || "아직 작성하지 않았습니다."}</p>
                 </div>
               );
@@ -119,7 +119,7 @@ export default function TeacherL4() {
         {visible.map((p) => (
           <div key={p.pairId} className="t-card t-post">
             <div className="t-toolbar" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-              <h4>{p.pairId}조</h4>
+              <h2>{p.pairId}조</h2>
               {p.submitted ? (
                 <span className="chip green">제출 완료</span>
               ) : p.l4 ? (
@@ -137,12 +137,14 @@ export default function TeacherL4() {
               ))}
             </div>
             <div className="foot">
-              <button className="t-btn small" onClick={() => setDetail(detail === p.pairId ? null : p.pairId)}>
+              <button className="t-btn small" aria-expanded={detail === p.pairId} onClick={() => setDetail(detail === p.pairId ? null : p.pairId)}>
                 {detail === p.pairId ? "닫기" : "전체 과정 보기"}
               </button>
               <label className="t-switch" style={{ fontSize: 13 }}>
                 <input type="checkbox" checked={compare.includes(p.pairId)} onChange={() => toggleCompare(p.pairId)} />
-                비교 선택
+                <span>
+                  비교 선택<span className="sr-only"> ({p.pairId}조)</span>
+                </span>
               </label>
             </div>
           </div>
@@ -152,18 +154,14 @@ export default function TeacherL4() {
       {detailPost && (
         <div className="t-card t-section">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
-            <h3 style={{ margin: 0 }}>
+            <h2 style={{ margin: 0 }}>
               {detailPost.pairId}조 탐구 과정 · {detailPost.members.join(", ")}
-            </h3>
+            </h2>
             <span style={{ display: "flex", gap: 8 }}>
               {detailPost.submitted && (
                 <button
                   className="t-btn small"
-                  onClick={async () => {
-                    if (!confirm(`${detailPost.pairId}조가 설명문을 다시 고칠 수 있게 할까요?`)) return;
-                    await teacherUpdate({ action: "reopen", kind: "l4", id: detailPost.pairId });
-                    await reload();
-                  }}
+                  onClick={() => void reopen("l4", detailPost.pairId, `${detailPost.pairId}조`, "4차시 설명문의")}
                 >
                   제출 취소(다시 열기)
                 </button>
@@ -194,19 +192,19 @@ function PairDetail({ pairId }: { pairId: string }) {
     <div className="t-grid2" style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
         <div className="t-compare-box">
-          <h5>3차시 공동 첫 생각{l3?.demo ? " (시연 기록)" : ""}</h5>
+          <h3>3차시 공동 첫 생각{l3?.demo ? " (시연 기록)" : ""}</h3>
           <p>{l3?.firstThought ?? "없음"}</p>
         </div>
         <div className="t-compare-box">
-          <h5>오늘 더 알아보고 싶은 것</h5>
+          <h3>오늘 더 알아보고 싶은 것</h3>
           <p>{l4.question || "—"}</p>
         </div>
         <div className="t-compare-box">
-          <h5>비교하며 알게 된 점</h5>
+          <h3>비교하며 알게 된 점</h3>
           <p>{l4.comparisonNote || "—"}</p>
         </div>
         <div className="t-compare-box">
-          <h5>인과관계 지도</h5>
+          <h3>인과관계 지도</h3>
           {l4.links.length === 0 ? (
             <p>—</p>
           ) : (
@@ -219,23 +217,23 @@ function PairDetail({ pairId }: { pairId: string }) {
           )}
         </div>
         <div className="t-compare-box">
-          <h5>관점 순위</h5>
+          <h3>관점 순위</h3>
           <p>{l4.ranking.length ? l4.ranking.map((e, i) => `${i + 1}위 ${EXPERTS[e].label}`).join(" · ") : "—"}</p>
         </div>
         <div className="t-compare-box post">
-          <h5>
+          <h3>
             {l4.submittedAt ? `최종 설명문 (${fmtTime(l4.submittedAt)} 제출)` : "작성 중 초안"} · 버전 {l4.draftVersions.length}개
-          </h5>
+          </h3>
           <p>{l4.finalText ?? (l4.draft || "—")}</p>
         </div>
         <div className="t-compare-box">
-          <h5>새롭게 고려한 관점</h5>
+          <h3>새롭게 고려한 관점</h3>
           <p>{l4.reflection || "—"}</p>
         </div>
       </div>
       <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
         <div className="t-compare-box">
-          <h5>초안 검토 (3위 → 2위 관점 전문가)</h5>
+          <h3>초안 검토 (3위 → 2위 관점 전문가)</h3>
           {reviews.length === 0 ? (
             <p>—</p>
           ) : (
@@ -250,7 +248,7 @@ function PairDetail({ pairId }: { pairId: string }) {
           )}
         </div>
         <div className="t-compare-box">
-          <h5>관점 비교 대화 ({compareMsgs.filter((m) => m.role === "student").length}턴)</h5>
+          <h3>관점 비교 대화 ({compareMsgs.filter((m) => m.role === "student").length}턴)</h3>
           <div className="t-chatlog">
             {compareMsgs.length === 0 && <p>—</p>}
             {compareMsgs.map((m) => (

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
+import { api, fmtTime, useAutosave, useLeaveWarning } from "@/lib/client";
+import { useConfirm } from "@/components/Feedback";
+import { SaveState } from "@/components/Status";
 import { useMe } from "@/lib/useMe";
 import type { L2Response } from "@/lib/types";
 
@@ -21,9 +23,11 @@ export default function Lesson2() {
   const answersRef = useRef(answers);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm();
   const autosave = useAutosave(async () => {
     await api("/api/l2", { action: "save", answers: answersRef.current });
   });
+  useLeaveWarning(autosave.status === "pending" || autosave.status === "error");
 
   useEffect(() => {
     api<L2View>("/api/l2").then((r) => {
@@ -45,7 +49,13 @@ export default function Lesson2() {
   }
 
   async function submit() {
-    if (!confirm("제출하면 더 이상 고칠 수 없습니다. 제출할까요?")) return;
+    const ok = await confirm({
+      title: "지금 제출할까요?",
+      body: <p>제출하면 더 이상 고칠 수 없습니다. 모든 문항을 다시 읽어 보세요.</p>,
+      confirmLabel: "제출하기",
+      cancelLabel: "더 고쳐 쓸게요",
+    });
+    if (!ok) return;
     autosave.cancel();
     setBusy(true);
     setError("");
@@ -68,30 +78,41 @@ export default function Lesson2() {
       <p className="s-lead">교과서 수업에서 배운 내용을 자기 말로 정리해 보세요. 점수에 들어가지 않습니다.</p>
       {view.questions.map((q, i) => (
         <div key={q.id} className="s-section">
-          <h3>
+          <h2 className="s-q" id={`q-${q.id}`}>
             {i + 1}. {q.text}
-          </h3>
+          </h2>
           {submitted ? (
             <div className="s-box">
               <p className="s-pre">{answers[q.id]}</p>
             </div>
           ) : (
-            <textarea className="s-textarea" rows={4} value={answers[q.id] ?? ""} onChange={(e) => change(q.id, e.target.value)} />
+            <textarea
+              className="s-textarea"
+              rows={4}
+              aria-labelledby={`q-${q.id}`}
+              value={answers[q.id] ?? ""}
+              onChange={(e) => change(q.id, e.target.value)}
+            />
           )}
         </div>
       ))}
       <div className="s-section">
         {submitted ? (
-          <p className="s-ok">{fmtTime(view.response?.submittedAt)}에 제출했습니다.</p>
+          <p className="s-ok" role="status">{fmtTime(view.response?.submittedAt)}에 제출했습니다.</p>
         ) : (
           <>
-            <p className="s-muted" style={{ minHeight: 22 }}>
-              {saveLabel(autosave.status)}
+            <p style={{ minHeight: 22, margin: "0 0 8px" }}>
+              <SaveState status={autosave.status} onRetry={autosave.retry} />
             </p>
             <button className="btn-primary" onClick={submit} disabled={busy || !allAnswered}>
-              제출하기
+              {busy ? "제출하는 중…" : "제출하기"}
             </button>
-            {error && <p className="s-error">{error}</p>}
+            {!allAnswered && (
+              <p className="s-hint" style={{ margin: "8px 2px 0" }}>
+                모든 문항에 답하면 제출할 수 있어요. ({view.questions.filter((q) => answers[q.id]?.trim()).length}/{view.questions.length})
+              </p>
+            )}
+            {error && <p className="s-error" role="alert">{error}</p>}
           </>
         )}
       </div>

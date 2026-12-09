@@ -19,12 +19,13 @@ export default function TeacherExport() {
       <p className="t-kicker">DATA · RESEARCH</p>
       <h1 className="t-title">데이터 내보내기</h1>
       <p className="t-lead">엑셀에서 바로 열 수 있는 CSV(UTF-8)로 내려받습니다. 전체 백업은 JSON으로 받으세요.</p>
+      <div className="t-table-wrap">
       <table className="t-table">
         <thead>
           <tr>
             <th>자료</th>
             <th style={{ width: 80 }}>연구 질문</th>
-            <th style={{ width: 120 }} />
+            <th style={{ width: 120 }}><span className="sr-only">내려받기</span></th>
           </tr>
         </thead>
         <tbody>
@@ -50,6 +51,7 @@ export default function TeacherExport() {
           </tr>
         </tbody>
       </table>
+      </div>
       <div className="t-note" style={{ marginTop: 16 }}>
         5차시 Think-aloud 녹음·전사는 이 시스템 밖에서 따로 수집합니다. 대화 로그의 &lsquo;시연 응답&rsquo; 열이 1이면 AI 대신 미리 쓴 시연 문구가 쓰인 기록이니 분석에서 빼 주세요.
       </div>

@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
 import { EXPERTS, L4_GUIDE, L4_STEPS, WW2_QUESTION } from "@/lib/constants";
-import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
+import { api, copyText, fmtTime, isSubmitShortcut, useAutosave, useLeaveWarning } from "@/lib/client";
+import { useConfirm, useToast } from "@/components/Feedback";
+import { SaveState } from "@/components/Status";
 import { factorLabel, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
 import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "@/lib/types";
@@ -46,10 +48,11 @@ export default function Lesson4() {
   const [author, setAuthor] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const fieldRef = useRef<TextField>("question");
-  const autosave = useAutosave(async (value) => {
-    await api("/api/l4", { action: "save", field: fieldRef.current, value });
+  // 저장할 칸(field)은 값과 함께 저장소에 보관되므로, 칸을 옮겨도 다른 칸에 잘못 저장되지 않는다.
+  const autosave = useAutosave(async (value, field) => {
+    await api("/api/l4", { action: "save", field, value });
   });
+  useLeaveWarning(autosave.status === "pending" || autosave.status === "error");
 
   useEffect(() => {
     api<L4View>("/api/l4").then((v) => {
@@ -84,10 +87,8 @@ export default function Lesson4() {
   }
 
   function edit(field: TextField, value: string) {
-    if (fieldRef.current !== field) void autosave.flush();
-    fieldRef.current = field;
     setTexts((t) => ({ ...t, [field]: value }));
-    autosave.schedule(value);
+    autosave.schedule(value, field);
   }
 
   async function goStep(n: number) {
@@ -111,29 +112,42 @@ export default function Lesson4() {
   return (
     <StudentShell badge={BADGE} code={me.code}>
       <nav className="s-tabs" aria-label="4차시 단계">
-        {L4_STEPS.map((label, i) => (
-          <button
-            key={label}
-            className={`s-tab${step === i + 1 ? " active" : ""}${done[i] && step !== i + 1 ? " done" : ""}`}
-            onClick={() => goStep(i + 1)}
-          >
-            <span className="s-step-no">{i + 1}</span> {label}
-          </button>
-        ))}
+        {L4_STEPS.map((label, i) => {
+          const isDone = done[i] && step !== i + 1;
+          return (
+            <button
+              key={label}
+              className={`s-tab${step === i + 1 ? " active" : ""}${isDone ? " done" : ""}`}
+              aria-current={step === i + 1 ? "step" : undefined}
+              onClick={() => goStep(i + 1)}
+            >
+              <span className="s-step-no">{i + 1}</span> {label}
+              {isDone && <span className="s-tab-done">완료</span>}
+            </button>
+          );
+        })}
       </nav>
+      <div className="s-progress" role="img" aria-label={`전체 5단계 중 ${done.filter(Boolean).length}단계 완료`}>
+        <span>
+          {done.filter(Boolean).length}/{L4_STEPS.length} 완료
+        </span>
+        <span className="bar" aria-hidden>
+          <span style={{ width: `${(done.filter(Boolean).length / L4_STEPS.length) * 100}%` }} />
+        </span>
+      </div>
       {step === 1 && <StepContinue {...common} />}
       {step === 2 && <StepCompare {...common} />}
       {step === 3 && <StepLink {...common} />}
       {step === 4 && <StepWrite {...common} />}
       {step === 5 && <StepWrap {...common} />}
       <div className="s-between" style={{ marginTop: 10 }}>
-        <span className="s-muted">{saveLabel(autosave.status)}</span>
+        <SaveState status={autosave.status} onRetry={autosave.retry} />
         <span className="s-muted">
           {view.pairId}조 · {view.members.join(", ")}
           {view.aiMode === "mock" ? " · 시연 응답 모드" : ""}
         </span>
       </div>
-      {error && <p className="s-error">{error}</p>}
+      {error && <p className="s-error" role="alert">{error}</p>}
     </StudentShell>
   );
 }
@@ -180,13 +194,13 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
       <p className="s-lead">지난 시간에 전문가들과 나눈 이야기를 다시 살펴보고, 두 사람이 함께 탐구를 이어가 보세요.</p>
 
       <div className="s-box">
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>지난 시간의 우리 생각</h3>
+        <h2 style={{ margin: "0 0 6px", fontSize: 16 }}>지난 시간의 우리 생각</h2>
         {l3?.firstThought ? <p className="s-quote">&ldquo;{l3.firstThought}&rdquo;</p> : <p className="s-muted">3차시 기록이 없습니다.</p>}
         {l3?.demo && <p className="s-muted" style={{ margin: "6px 0 0" }}>시연용 3차시 기록입니다.</p>}
       </div>
 
       <div className="s-section">
-        <h3>지난 시간에 만난 전문가</h3>
+        <h2>지난 시간에 만난 전문가</h2>
         <div className="s-experts">
           {EXPERT_IDS.map((id) => (
             <div key={id} className="s-expert">
@@ -206,10 +220,11 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
       </div>
 
       <div className="s-section">
-        <h3>오늘 더 알아보고 싶은 것은 무엇인가요?</h3>
+        <h2>오늘 더 알아보고 싶은 것은 무엇인가요?</h2>
         <textarea
           className="s-textarea"
           rows={3}
+          aria-label="오늘 더 알아보고 싶은 것"
           placeholder="예: 경제적 위기와 민족주의는 어떻게 연결되었을까?"
           value={texts.question}
           disabled={submitted}
@@ -272,12 +287,12 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
       </table>
 
       <div className="s-box s-guide s-section">
-        <h4><Icon name="message" /> 탐구 안내</h4>
+        <h2><Icon name="message" /> 탐구 안내</h2>
         <p className="s-quote">&ldquo;{L4_GUIDE.compare}&rdquo;</p>
       </div>
 
       <div className="s-section">
-        <h3>다시 대화하고 싶은 전문가 선택</h3>
+        <h2>다시 대화하고 싶은 전문가 선택</h2>
         <div className="s-experts">
           {EXPERT_IDS.map((id) => {
             const used = l4.messages.filter((m) => m.mode === "l4-compare" && m.expert === id && m.role === "student").length;
@@ -307,7 +322,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
           </div>
           <span className="s-chip">AI 전문가</span>
         </div>
-        <div className="s-chat" ref={chatRef}>
+        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${EXPERTS[expert].name} 전문가와 나눈 대화`} tabIndex={0}>
           {messages.length === 0 && <p className="s-muted">아직 대화가 없습니다. 두 사람이 상의한 질문을 보내 보세요.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
@@ -315,7 +330,14 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
               {m.text}
             </div>
           ))}
-          {busy && <p className="s-muted">전문가가 답을 쓰는 중…</p>}
+          {busy && (
+            <div className="s-typing" role="status">
+              <span className="sr-only">전문가가 답을 쓰는 중…</span>
+              <i aria-hidden />
+              <i aria-hidden />
+              <i aria-hidden />
+            </div>
+          )}
         </div>
         {!submitted && left > 0 && (
           <div style={{ marginTop: 12 }}>
@@ -326,14 +348,22 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
               className="s-textarea"
               rows={3}
               style={{ minHeight: 80 }}
+              aria-label="전문가에게 보낼 질문"
+              aria-describedby="send-hint"
               placeholder="두 학생이 상의한 질문이나 반론을 입력해 보세요."
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (isSubmitShortcut(e) && !busy && input.trim()) void send();
+              }}
             />
+            <p id="send-hint" className="s-hint" style={{ margin: "4px 2px 0" }}>
+              Ctrl+Enter(맥은 ⌘+Enter)로도 보낼 수 있어요. 보내기 전에 짝과 함께 읽어 보세요.
+            </p>
             <div className="s-between" style={{ marginTop: 8 }}>
               <AuthorToggle members={view.members} author={author} setAuthor={setAuthor} />
               <button className="btn-secondary btn-small" onClick={send} disabled={busy || !input.trim()}>
-                보내기 (남은 질문 {left})
+                {busy ? "보내는 중…" : `보내기 (남은 질문 ${left})`}
               </button>
             </div>
           </div>
@@ -342,17 +372,21 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
       </div>
 
       <div className="s-section">
-        <h3>비교하며 알게 된 점</h3>
+        <h2>비교하며 알게 된 점</h2>
         <textarea
           className="s-textarea"
           rows={4}
+          aria-label="비교하며 알게 된 점"
           placeholder="각 전문가가 강조한 것과 충분히 설명하지 못한 것을 정리해 보세요."
           value={texts.comparisonNote}
           disabled={submitted}
           onChange={(e) => edit("comparisonNote", e.target.value)}
         />
       </div>
-      <div className="s-section">
+      <div className="s-nav">
+        <button className="btn-secondary" onClick={() => goStep(1)}>
+          ← 이전
+        </button>
         <button className="btn-primary" onClick={() => goStep(3)}>
           원인들의 관계 살펴보기 →
         </button>
@@ -418,7 +452,7 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
       <p className="s-lead">두 사람이 토론하여 원인 사이의 관계를 선택하고, 연결 이유를 설명해 보세요.</p>
 
       <div className="s-section">
-        <h3>우리의 인과관계 지도</h3>
+        <h2>우리의 인과관계 지도</h2>
         {l4.links.length === 0 && <p className="s-muted">아직 연결한 관계가 없습니다.</p>}
         {l4.links.map((l) => (
           <div key={l.id} className="s-link-item">
@@ -429,7 +463,9 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
               {l.reason && <div className="s-muted">{l.reason}</div>}
             </div>
             {!submitted && (
-              <button className="btn-ghost btn-small" aria-label="관계 지우기" onClick={() => act({ action: "removeLink", id: l.id })}>
+              <button className="btn-ghost btn-small" aria-label={`${factorLabel(view.factors, l.a)}에서 ${factorLabel(view.factors, l.b)}로 가는 관계 지우기`}
+                onClick={() => act({ action: "removeLink", id: l.id })}
+              >
                 ×
               </button>
             )}
@@ -441,12 +477,15 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
         <div className="s-box s-section">
           <div className="s-row" style={{ alignItems: "flex-end" }}>
             {factorSelect(a, setA, "원인 A")}
-            <span style={{ paddingBottom: 12 }}>→</span>
+            <span style={{ paddingBottom: 12 }} aria-hidden>
+              →
+            </span>
             {factorSelect(b, setB, "영향받는 요인 B")}
           </div>
           <input
             className="s-input"
             style={{ marginTop: 10 }}
+            aria-label="연결한 이유와 근거"
             placeholder="연결한 이유와 근거 (예: 실업이 늘자 극단적인 주장을 하는 정당의 지지가 늘었다)"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -458,12 +497,12 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
       )}
 
       <div className="s-box s-guide s-section">
-        <h4><Icon name="message" /> 탐구 안내</h4>
+        <h2><Icon name="message" /> 탐구 안내</h2>
         <p className="s-quote">&ldquo;{L4_GUIDE.link}&rdquo;</p>
       </div>
 
       <div className="s-section">
-        <h3>우리 설명에서 중요한 관점 순위</h3>
+        <h2>우리 설명에서 중요한 관점 순위</h2>
         <p className="s-muted" style={{ marginTop: 0 }}>
           가장 중요하다고 생각하는 관점부터 고르세요. 다음 단계에서 3위 → 2위 관점의 전문가에게 초안을 보여주고 반론을 듣습니다.
         </p>
@@ -491,7 +530,10 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
         {l4.ranking.length === 3 && !reviewStarted && <p className="s-ok">순위를 저장했습니다.</p>}
       </div>
 
-      <div className="s-section">
+      <div className="s-nav">
+        <button className="btn-secondary" onClick={() => goStep(2)}>
+          ← 이전
+        </button>
         <button className="btn-primary" onClick={() => goStep(4)}>
           공동 설명문 작성하기 →
         </button>
@@ -512,7 +554,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
       <h1 className="s-title">우리의 역사적 설명을 완성해 보세요.</h1>
 
       <div className="s-box">
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>탐구 질문</h3>
+        <h2 style={{ margin: "0 0 6px", fontSize: 16 }}>탐구 질문</h2>
         <p className="s-quote">&ldquo;{WW2_QUESTION}&rdquo;</p>
         <p className="s-muted" style={{ margin: "6px 0 0" }}>
           {L4_GUIDE.writingIntro}
@@ -523,6 +565,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
         <textarea
           className="s-textarea"
           rows={10}
+          aria-label="우리 조의 공동 설명문"
           placeholder={L4_GUIDE.writingPlaceholder}
           value={texts.draft}
           disabled={submitted}
@@ -535,12 +578,12 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
       </div>
 
       <div className="s-box s-guide s-section">
-        <h4>글쓰기 점검 질문</h4>
+        <h2>글쓰기 점검 질문</h2>
         <p className="s-quote">&ldquo;{L4_GUIDE.writingCheck}&rdquo;</p>
       </div>
 
       <div className="s-section">
-        <h3>전문가에게 초안 보여주기</h3>
+        <h2>전문가에게 초안 보여주기</h2>
         {order.length === 0 ? (
           <div className="s-box">
             <p style={{ margin: 0 }}>원인 연결 단계에서 관점 순위를 먼저 정해 주세요.</p>
@@ -590,7 +633,10 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
         )}
       </div>
 
-      <div className="s-section">
+      <div className="s-nav">
+        <button className="btn-secondary" onClick={() => goStep(3)}>
+          ← 이전
+        </button>
         <button className="btn-primary" onClick={() => goStep(5)}>
           Wrap-up으로 이동 →
         </button>
@@ -600,12 +646,25 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
 }
 
 /* ⑤ Wrap-up */
-function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
+function StepWrap({ view, l4, texts, edit, act, busy, submitted, goStep }: StepProps) {
   const [copied, setCopied] = useState(false);
+  const confirm = useConfirm();
+  const toast = useToast();
   const finalText = l4.finalText ?? texts.draft;
 
   async function submit() {
-    if (!confirm("설명문을 제출하면 더 이상 고칠 수 없습니다. 제출할까요?")) return;
+    const ok = await confirm({
+      title: "설명문을 제출할까요?",
+      body: (
+        <>
+          <p>제출하면 우리 조 두 사람 모두 더 이상 고칠 수 없습니다.</p>
+          <p>짝과 함께 마지막으로 한 번 더 읽어 보세요.</p>
+        </>
+      ),
+      confirmLabel: "제출하기",
+      cancelLabel: "더 고쳐 쓸게요",
+    });
+    if (!ok) return;
     await act({ action: "submit" });
   }
 
@@ -616,8 +675,12 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
       `최종 공동 설명문: ${finalText}`,
       `새롭게 고려한 관점: ${texts.reflection}`,
     ].join("\n\n");
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
+    if (await copyText(text)) {
+      setCopied(true);
+      toast("탐구 결과를 복사했습니다.", "ok");
+    } else {
+      toast("복사하지 못했습니다. 글을 직접 선택해서 복사해 주세요.", "error");
+    }
   }
 
   return (
@@ -627,20 +690,21 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
 
       <div className="s-two">
         <div className="s-box">
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>3차시 처음 생각</h3>
+          <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>3차시 처음 생각</h2>
           <p className="s-pre">{view.l3?.firstThought || "기록 없음"}</p>
         </div>
         <div className="s-box">
-          <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>최종 공동 설명문</h3>
+          <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>최종 공동 설명문</h2>
           <p className="s-pre">{finalText.trim() ? finalText : "아직 공동 설명문이 작성되지 않았습니다."}</p>
         </div>
       </div>
 
       <div className="s-section">
-        <h3>새롭게 고려하게 된 관점은 무엇인가요?</h3>
+        <h2>새롭게 고려하게 된 관점은 무엇인가요?</h2>
         <textarea
           className="s-textarea"
           rows={4}
+          aria-label="새롭게 고려하게 된 관점"
           placeholder="전문가와 대화하면서 새롭게 생각한 내용이나 처음 생각에서 달라진 부분을 적어 보세요."
           value={texts.reflection}
           onChange={(e) => edit("reflection", e.target.value)}
@@ -648,21 +712,29 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
       </div>
 
       <div className="s-box s-section">
-        <h4 style={{ margin: "0 0 4px" }}><Icon name="info" /> 다음 시간 안내</h4>
+        <h2 style={{ margin: "0 0 4px" }}><Icon name="info" /> 다음 시간 안내</h2>
         <p style={{ margin: 0 }}>다음 시간에는 현대 전쟁에 대해 다시 생각하고, 새로운 전쟁 사례를 분석하게 됩니다.</p>
       </div>
 
       <div className="s-section" style={{ display: "grid", gap: 10 }}>
         {submitted ? (
-          <p className="s-ok">{fmtTime(l4.submittedAt)}에 설명문을 제출했습니다.</p>
+          <p className="s-ok" role="status">{fmtTime(l4.submittedAt)}에 설명문을 제출했습니다.</p>
         ) : (
-          <button className="btn-primary" disabled={busy || finalText.trim().length < 30} onClick={submit}>
-            설명문 제출하기
-          </button>
+          <>
+            <button className="btn-primary" disabled={busy || finalText.trim().length < 30} onClick={submit}>
+              {busy ? "제출하는 중…" : "설명문 제출하기"}
+            </button>
+            {finalText.trim().length < 30 && <p className="s-hint" style={{ margin: 0 }}>공동 설명문을 30자 이상 쓰면 제출할 수 있어요. ({finalText.trim().length}/30)</p>}
+          </>
         )}
         <button className="btn-secondary" onClick={copy}>
           {copied ? "복사했습니다" : "탐구 결과 복사"}
         </button>
+        {!submitted && (
+          <button className="btn-ghost" style={{ justifySelf: "start" }} onClick={() => goStep(4)}>
+            ← 공동 글쓰기로 돌아가기
+          </button>
+        )}
       </div>
 
       {submitted && view.boardPublished && <Board />}
@@ -680,7 +752,7 @@ function Board() {
   if (!posts) return null;
   return (
     <div className="s-section">
-      <h3>다른 조의 설명문</h3>
+      <h2>다른 조의 설명문</h2>
       {posts.length === 0 && <p className="s-muted">아직 제출된 설명문이 없습니다.</p>}
       {posts.map((p) => (
         <div key={p.pairId} className="s-box">
