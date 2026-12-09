@@ -1,0 +1,105 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { TeacherCtx, type TeacherState } from "@/components/TeacherContext";
+import { api, usePolling } from "@/lib/client";
+import { LESSON_TITLES } from "@/lib/constants";
+
+const NAV = [
+  { href: "/teacher", label: "수업 설정" },
+  { href: "/teacher/l1", label: "1차시 · 사전 글쓰기" },
+  { href: "/teacher/l2", label: "2차시 · 배경지식 확인" },
+  { href: "/teacher/l4", label: "4차시 · 설명문 게시판" },
+  { href: "/teacher/l5", label: "5차시 · 관점 변화 분석" },
+  { href: "/teacher/export", label: "데이터 내보내기" },
+];
+
+export default function TeacherLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data, error, reload } = usePolling<TeacherState>("/api/teacher/state", 5000);
+
+  if (error?.status === 401) return <TeacherLogin onDone={reload} />;
+  if (!data) return <div className="t-login">불러오는 중…</div>;
+
+  const current = NAV.find((n) => n.href === pathname)?.label ?? "";
+
+  async function logout() {
+    await api("/api/auth/logout", {});
+    router.push("/");
+  }
+
+  return (
+    <TeacherCtx.Provider value={{ state: data, reload }}>
+      <div className="t-layout">
+        <aside className="t-side">
+          <div className="t-logo">
+            HISTORY LAB
+            <small>TEACHER DASHBOARD</small>
+          </div>
+          <h6>수업 운영</h6>
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} className={`t-nav${pathname === n.href ? " active" : ""}`}>
+              {n.label}
+            </Link>
+          ))}
+          <div className="t-spacer" />
+          <button className="t-nav" style={{ background: "none", border: "none", textAlign: "left" }} onClick={logout}>
+            로그아웃
+          </button>
+        </aside>
+        <main className="t-main">
+          <div className="t-top">
+            <span>
+              연구 수업 / <strong>{current}</strong>
+            </span>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {data.aiMode === "mock" && <span className="chip orange">AI 시연 응답 모드</span>}
+              <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
+            </span>
+          </div>
+          <div className="t-content">{children}</div>
+        </main>
+      </div>
+    </TeacherCtx.Provider>
+  );
+}
+
+function TeacherLogin({ onDone }: { onDone: () => Promise<void> }) {
+  const [passcode, setPasscode] = useState("");
+  const [error, setError] = useState("");
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    try {
+      await api("/api/auth/teacher", { passcode });
+      await onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  return (
+    <div className="t-login">
+      <form className="t-card" onSubmit={submit}>
+        <p className="t-kicker">HISTORY LAB</p>
+        <h1 className="t-title" style={{ fontSize: 22 }}>
+          교사용 대시보드
+        </h1>
+        <input
+          className="t-input"
+          type="password"
+          placeholder="교사 비밀번호"
+          value={passcode}
+          onChange={(e) => setPasscode(e.target.value)}
+          autoFocus
+        />
+        <button className="t-btn primary">로그인</button>
+        {error && <p style={{ color: "#b42318", margin: 0 }}>{error}</p>}
+        <Link href="/" style={{ fontSize: 13, color: "#5d6b7c" }}>
+          학생 화면으로
+        </Link>
+      </form>
+    </div>
+  );
+}

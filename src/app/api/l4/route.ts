@@ -1,0 +1,198 @@
+import { NextResponse } from "next/server";
+import { jsonError } from "@/lib/auth";
+import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
+import { aiMode, expertChatReply, expertDraftReview } from "@/lib/ai";
+import { nextReviewer } from "@/lib/logic";
+import { getDb, getL4, logEvent, mutate, newId, now, pairMembers } from "@/lib/db";
+import { EXPERT_IDS, type ChatMessage, type ExpertId } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+function view(pairId: string) {
+  const db = getDb();
+  return {
+    pairId,
+    members: pairMembers(db, pairId),
+    l3: db.l3[pairId] ?? null,
+    l4: db.l4[pairId] ?? null,
+    factors: db.factors,
+    sources: db.sources.map((s) => ({ id: s.id, title: s.title, expert: s.expert })),
+    maxTurns: db.settings.l4MaxTurns,
+    boardPublished: db.settings.boardPublished,
+    aiMode: aiMode(),
+  };
+}
+
+export async function GET() {
+  const s = await requireStudent();
+  if (s instanceof NextResponse) return s;
+  return NextResponse.json(view(s.pair));
+}
+
+const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
+
+export async function POST(req: Request) {
+  const s = await requireStudent();
+  if (s instanceof NextResponse) return s;
+  const blocked = requireActiveLesson(4);
+  if (blocked) return blocked;
+
+  const body = await readJson(req);
+  const action = str(body.action, 30);
+  const pairId = s.pair;
+  const actor = `pair:${pairId}`;
+  const db = getDb();
+  const current = getL4(db, pairId);
+  const members = pairMembers(db, pairId);
+
+  const locked = !!current.submittedAt;
+  const editable = ["save", "addLink", "removeLink", "ranking", "chat", "review", "submit"];
+  if (locked && editable.includes(action) && !(action === "save" && body.field === "reflection")) {
+    return jsonError("이미 제출한 설명문입니다.", 409);
+  }
+
+  switch (action) {
+    case "save": {
+      const field = str(body.field, 30);
+      if (!["question", "comparisonNote", "draft", "reflection"].includes(field)) return jsonError("알 수 없는 항목입니다.");
+      const value = str(body.value);
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        (l4 as unknown as Record<string, string>)[field] = value;
+        l4.updatedAt = now();
+      });
+      break;
+    }
+    case "step": {
+      const step = Math.min(5, Math.max(1, Number(body.step) || 1));
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        if (l4.step !== step) logEvent(d, actor, "l4.step", { step });
+        l4.step = step;
+      });
+      break;
+    }
+    case "addLink": {
+      const a = str(body.a, 60);
+      const b = str(body.b, 60);
+      const ids = new Set(db.factors.map((f) => f.id));
+      if (!ids.has(a) || !ids.has(b)) return jsonError("원인과 영향받는 요인을 골라 주세요.");
+      if (a === b) return jsonError("서로 다른 두 요인을 골라 주세요.");
+      if (current.links.some((l) => l.a === a && l.b === b)) return jsonError("이미 추가한 관계입니다.");
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        l4.links.push({ id: newId("l-"), a, b, reason: str(body.reason, 1000), at: now() });
+        l4.updatedAt = now();
+        logEvent(d, actor, "l4.link.add", { a, b });
+      });
+      break;
+    }
+    case "removeLink": {
+      const id = str(body.id, 60);
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        l4.links = l4.links.filter((l) => l.id !== id);
+        logEvent(d, actor, "l4.link.remove", { id });
+      });
+      break;
+    }
+    case "ranking": {
+      const r = Array.isArray(body.ranking) ? body.ranking : [];
+      if (r.length !== 3 || !r.every(isExpert) || new Set(r).size !== 3) return jsonError("세 관점의 순위를 모두 정해 주세요.");
+      if (current.messages.some((m) => m.mode === "l4-review")) {
+        return jsonError("전문가 초안 검토를 시작한 뒤에는 순위를 바꿀 수 없습니다.", 409);
+      }
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        l4.ranking = r as ExpertId[];
+        logEvent(d, actor, "l4.ranking", { ranking: r });
+      });
+      break;
+    }
+    case "chat": {
+      const expert = body.expert;
+      if (!isExpert(expert)) return jsonError("전문가를 골라 주세요.");
+      const author = str(body.author, 20);
+      if (!members.includes(author)) return jsonError("입력하는 학생을 골라 주세요.");
+      const text = str(body.text, 1000).trim();
+      if (!text) return jsonError("질문을 입력해 주세요.");
+      const history = current.messages.filter((m) => m.mode === "l4-compare" && m.expert === expert);
+      const turns = history.filter((m) => m.role === "student").length;
+      if (turns >= db.settings.l4MaxTurns) return jsonError(`이 전문가와는 최대 ${db.settings.l4MaxTurns}번까지 질문할 수 있습니다.`, 409);
+
+      const studentMsg: ChatMessage = { id: newId("m-"), mode: "l4-compare", expert, role: "student", author, text, at: now() };
+      let reply: { text: string; mock: boolean };
+      try {
+        reply = await expertChatReply(
+          { expert, l3: db.l3[pairId], question: current.question, sources: db.sources },
+          history,
+          text,
+          author,
+        );
+      } catch (err) {
+        console.error("expert chat failed", err);
+        return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+      }
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        l4.messages.push(studentMsg, {
+          id: newId("m-"),
+          mode: "l4-compare",
+          expert,
+          role: "expert",
+          text: reply.text,
+          at: now(),
+          ...(reply.mock ? { mock: true } : {}),
+        });
+        l4.updatedAt = now();
+        logEvent(d, author, "l4.chat", { expert, pair: pairId });
+      });
+      break;
+    }
+    case "review": {
+      const expert = nextReviewer(current);
+      if (!expert) {
+        return jsonError(current.ranking.length !== 3 ? "원인 연결 단계에서 관점 순위를 먼저 정해 주세요." : "두 전문가의 검토를 모두 받았습니다.", 409);
+      }
+      if (body.expert && body.expert !== expert) return jsonError("순서대로 검토를 받아 주세요.", 409);
+      const draft = current.draft.trim();
+      if (draft.length < 30) return jsonError("초안을 30자 이상 쓴 뒤에 보여 주세요.");
+      const author = members.includes(str(body.author, 20)) ? str(body.author, 20) : undefined;
+      let reply: { text: string; mock: boolean };
+      try {
+        reply = await expertDraftReview({ expert, l3: db.l3[pairId], question: current.question, sources: db.sources }, draft);
+      } catch (err) {
+        console.error("draft review failed", err);
+        return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+      }
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        const at = now();
+        l4.draftVersions.push({ text: draft, at, reason: "review", reviewer: expert });
+        l4.messages.push(
+          { id: newId("m-"), mode: "l4-review", expert, role: "student", ...(author ? { author } : {}), text: draft, at },
+          { id: newId("m-"), mode: "l4-review", expert, role: "expert", text: reply.text, at: now(), ...(reply.mock ? { mock: true } : {}) },
+        );
+        l4.updatedAt = now();
+        logEvent(d, actor, "l4.review", { expert });
+      });
+      break;
+    }
+    case "submit": {
+      const draft = current.draft.trim();
+      if (draft.length < 30) return jsonError("설명문을 30자 이상 써 주세요.");
+      mutate((d) => {
+        const l4 = getL4(d, pairId);
+        const at = now();
+        l4.finalText = draft;
+        l4.submittedAt = at;
+        l4.draftVersions.push({ text: draft, at, reason: "submit" });
+        logEvent(d, actor, "l4.submit", { length: draft.length });
+      });
+      break;
+    }
+    default:
+      return jsonError("알 수 없는 요청입니다.");
+  }
+  return NextResponse.json(view(pairId));
+}

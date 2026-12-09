@@ -1,0 +1,85 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
+import { MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
+import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
+import { useMe } from "@/lib/useMe";
+import type { Writing } from "@/lib/types";
+
+const BADGE = "1차시 · 사전 글쓰기";
+
+/** S0 사전 글쓰기: 영상은 교사가 전체 화면으로 보여주고, 학생은 글만 쓴다. 범주(정치·경제·사회문화)는 보여주지 않는다. */
+export default function Lesson1() {
+  const { data: me } = useMe();
+  const [writing, setWriting] = useState<Writing | null | undefined>(undefined);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const autosave = useAutosave(async (v) => {
+    await api("/api/l1", { action: "save", text: v });
+  });
+
+  useEffect(() => {
+    api<{ writing: Writing | null }>("/api/l1").then((r) => {
+      setWriting(r.writing);
+      setText(r.writing?.text ?? "");
+    });
+  }, []);
+
+  if (!me || writing === undefined) return <Loading />;
+  if (me.activeLesson !== 1 && !writing?.submittedAt) return <NotActive code={me.code} badge={BADGE} />;
+
+  async function submit() {
+    if (!confirm("제출하면 더 이상 고칠 수 없습니다. 제출할까요?")) return;
+    autosave.cancel();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api<{ writing: Writing }>("/api/l1", { action: "submit", text });
+      setWriting(r.writing);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <StudentShell badge={BADGE} code={me.code}>
+      <p className="s-kicker">나의 첫 번째 생각</p>
+      <h1 className="s-title">{MODERN_WAR_QUESTION}</h1>
+      <p className="s-lead">{MODERN_WAR_PROMPT}</p>
+      {writing?.submittedAt ? (
+        <>
+          <div className="s-box">
+            <p className="s-pre">{writing.text}</p>
+          </div>
+          <p className="s-ok">{fmtTime(writing.submittedAt)}에 제출했습니다. 수고했어요!</p>
+        </>
+      ) : (
+        <>
+          <textarea
+            className="s-textarea"
+            rows={9}
+            placeholder={MODERN_WAR_PLACEHOLDER}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              autosave.schedule(e.target.value);
+            }}
+          />
+          <div className="s-between" style={{ margin: "6px 2px 16px" }}>
+            <span className="s-muted">{saveLabel(autosave.status)}</span>
+            <span className="s-muted">{text.length}자</span>
+          </div>
+          <button className="btn-primary" onClick={submit} disabled={busy || text.trim().length < 10}>
+            나의 첫 번째 생각 제출하기
+          </button>
+          {error && <p className="s-error">{error}</p>}
+        </>
+      )}
+      <p className="s-foot">정답은 없습니다. 지금 생각하는 그대로 써 주세요.</p>
+    </StudentShell>
+  );
+}

@@ -1,0 +1,91 @@
+import type { ExpertId, ReviewCheck, TeamFieldKey } from "./types";
+
+/** 클라이언트와 서버가 함께 쓰는 고정 문구와 설정 */
+
+export const EXPERTS: Record<
+  ExpertId,
+  { id: ExpertId; label: string; name: string; title: string; focus: string; defaultSummary: string; icon: string }
+> = {
+  politics: {
+    id: "politics",
+    label: "정치",
+    name: "김도현",
+    title: "정치사 전문가",
+    focus: "국가 간 외교·동맹·팽창정책",
+    defaultSummary: "국가의 팽창정책과 국제사회의 대응",
+    icon: "🏛",
+  },
+  economy: {
+    id: "economy",
+    label: "경제",
+    name: "이서연",
+    title: "경제사 전문가",
+    focus: "대공황과 경제적 불안정",
+    defaultSummary: "대공황과 경제적 불안정",
+    icon: "📊",
+  },
+  society: {
+    id: "society",
+    label: "사회문화",
+    name: "박지민",
+    title: "사회문화사 전문가",
+    focus: "민족주의·인종주의·선전과 대중 동원",
+    defaultSummary: "민족주의, 인종주의, 선전과 대중 동원",
+    icon: "👥",
+  },
+};
+
+/** 1차시와 5차시에서 똑같이 쓰는 질문 문구 (사전·사후 비교를 위해 바꾸지 않음) */
+export const MODERN_WAR_QUESTION = "현대 전쟁은 왜 일어날까?";
+export const MODERN_WAR_PROMPT =
+  "지금 여러분이 생각하는 현대 전쟁의 원인을 설명하고, 그렇게 생각하는 이유를 구체적으로 작성해 보세요.";
+export const MODERN_WAR_PLACEHOLDER = "현대 전쟁이 일어나는 원인에 대한 자신의 생각을 작성하세요.";
+
+export const WW2_QUESTION = "제2차 세계대전은 왜 일어났을까?";
+
+/** 4차시 고정 안내 문구 (AI가 아니라 화면에 늘 같은 문구로 보임) */
+export const L4_GUIDE = {
+  compare:
+    "대공황이 전쟁의 주요 원인이라는 설명만으로 전쟁의 발발을 충분히 설명할 수 있을까요? 다른 전문가의 의견을 참고해 보세요.",
+  compareExample: "경제적 위기만으로 독일의 팽창정책을 설명할 수 있을까요?",
+  link: "왜 이 두 요인을 연결했나요? 이러한 관계를 뒷받침하는 역사적 근거는 무엇인가요?",
+  writingIntro:
+    "정치·경제·사회문화적 원인을 반드시 같은 비중으로 다룰 필요는 없습니다. 역사적 근거에 따라 중요성을 판단하고, 서로 연결된 원인이 있다면 그 관계를 설명해 보세요.",
+  writingCheck: "우리가 제시한 원인에 근거가 있는가? 다른 해석도 가능한가? 여러 원인의 관계를 설명했는가?",
+  writingPlaceholder: "우리는 제2차 세계대전이 일어난 원인을 …라고 설명할 수 있다고 생각한다. 그 이유는 …",
+};
+
+export const L4_STEPS = ["이어가기", "관점 비교", "원인 연결", "공동 글쓰기", "Wrap-up"];
+
+export const TEAM_FIELDS: { key: TeamFieldKey; label: string; hint: string; rows: number }[] = [
+  {
+    key: "argument",
+    label: "공동 논증문",
+    hint: "이 분쟁은 왜 일어났는지, 우리 팀의 설명을 근거와 함께 써 보세요.",
+    rows: 8,
+  },
+  { key: "claim", label: "핵심 주장", hint: "우리 팀의 핵심 주장을 한두 문장으로 정리하세요.", rows: 2 },
+  { key: "counter", label: "검토한 다른 견해", hint: "토론에서 나온 다른 해석이나 반대 의견은 무엇이었나요?", rows: 3 },
+  {
+    key: "response",
+    label: "근거를 통한 응답",
+    hint: "그 견해에 우리는 어떤 근거로 답하나요? 의견이 하나로 모이지 않았다면 그대로 적어도 됩니다.",
+    rows: 3,
+  },
+];
+
+export const REVIEW_CHECKS: { key: ReviewCheck; label: string }[] = [
+  { key: "newPerspective", label: "새 관점 언급" },
+  { key: "causal", label: "원인 간 관계 설명" },
+  { key: "otherInterpretation", label: "다른 해석 인정" },
+  { key: "evidence", label: "근거 제시" },
+];
+
+export const LESSON_TITLES: Record<number, string> = {
+  0: "대기",
+  1: "1차시 · 사전 글쓰기",
+  2: "2차시 · 배경지식 확인",
+  3: "3차시 · 전문가 대화",
+  4: "4차시 · 공동 탐구",
+  5: "5차시 · 사후 탐구",
+};
