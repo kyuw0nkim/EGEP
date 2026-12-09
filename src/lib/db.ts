@@ -1,56 +1,165 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Redis } from "@upstash/redis";
 import { createSeed } from "./seed";
 import type { DB, L4Pair, LogEvent } from "./types";
 
 /**
- * 파일 하나(JSON)에 전체 데이터를 저장하는 단순 저장소.
- * 한 학급(수십 명) 규모의 수업과 개발용으로 충분하며,
- * 이후 Supabase(Postgres)로 옮길 때는 이 파일의 함수만 바꾸면 된다.
+ * 저장소. 전체 데이터를 JSON 하나로 다룬다.
+ *  - Upstash Redis 환경변수가 있으면 Redis에 저장한다 (Vercel 배포용).
+ *    서버리스 인스턴스가 여러 개라서 매 요청마다 새로 읽고, 쓸 때는 버전을 비교해
+ *    다른 학생의 저장을 덮어쓰지 않도록 충돌 시 다시 시도한다.
+ *    활동 이벤트 로그는 크기가 계속 커지므로 별도 리스트에 쌓는다.
+ *  - 없으면 data/db.json 파일에 저장한다 (로컬 개발·교실 서버 한 대 운영용).
  */
 
 const FILE = process.env.DATA_FILE || path.join(process.cwd(), "data", "db.json");
 
-type Holder = typeof globalThis & { __historyLabDb?: DB };
+const REDIS_URL = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
 
-function load(): DB {
-  try {
-    const raw = fs.readFileSync(FILE, "utf8");
-    const parsed = JSON.parse(raw) as DB;
-    // 새 필드가 추가된 경우를 위해 기본값과 합친다.
-    const seed = createSeed();
-    return { ...seed, ...parsed, settings: { ...seed.settings, ...parsed.settings } };
-  } catch {
-    const seed = createSeed();
-    write(seed);
-    return seed;
-  }
+const DATA_KEY = "historylab:db";
+const VER_KEY = "historylab:db:ver";
+const EVENTS_KEY = "historylab:events";
+
+type Holder = typeof globalThis & { __historyLabDb?: DB; __historyLabRedis?: Redis };
+
+/** 저장된 데이터에 새로 생긴 필드의 기본값을 채운다. */
+function withDefaults(parsed: DB): DB {
+  const seed = createSeed();
+  return { ...seed, ...parsed, settings: { ...seed.settings, ...parsed.settings } };
 }
 
-function write(data: DB) {
+// ───────────────────────── Redis 백엔드 ─────────────────────────
+
+function redis(): Redis | null {
+  if (!REDIS_URL || !REDIS_TOKEN) {
+    if (process.env.VERCEL) {
+      throw new Error(
+        "저장소가 설정되지 않았습니다. Vercel 프로젝트의 Storage 탭에서 Upstash Redis를 연결한 뒤 다시 배포해 주세요.",
+      );
+    }
+    return null;
+  }
+  const g = globalThis as Holder;
+  // 값을 직접 JSON 문자열로 다루므로 라이브러리의 자동 변환은 끈다.
+  g.__historyLabRedis ??= new Redis({ url: REDIS_URL, token: REDIS_TOKEN, automaticDeserialization: false });
+  return g.__historyLabRedis;
+}
+
+const SEED_SCRIPT = `
+if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
+redis.call('SET', KEYS[1], ARGV[1])
+redis.call('SET', KEYS[2], '1')
+return 1`;
+
+const CAS_SCRIPT = `
+local v = redis.call('GET', KEYS[2])
+if v ~= ARGV[1] then return 0 end
+redis.call('SET', KEYS[1], ARGV[2])
+redis.call('SET', KEYS[2], tostring(tonumber(v) + 1))
+return 1`;
+
+const REPLACE_SCRIPT = `
+redis.call('SET', KEYS[1], ARGV[1])
+redis.call('INCR', KEYS[2])
+redis.call('DEL', KEYS[3])
+return 1`;
+
+const blob = (db: DB) => JSON.stringify({ ...db, events: [] });
+
+async function redisRead(r: Redis): Promise<{ db: DB; ver: string }> {
+  for (let i = 0; i < 2; i++) {
+    const [raw, ver] = await r.mget<[string | null, string | null]>(DATA_KEY, VER_KEY);
+    if (raw && ver) return { db: withDefaults(JSON.parse(raw) as DB), ver: String(ver) };
+    // 처음 쓰는 저장소: 동시에 여러 인스턴스가 와도 한 번만 초기 데이터를 넣는다.
+    await r.eval(SEED_SCRIPT, [DATA_KEY, VER_KEY], [blob(createSeed())]);
+  }
+  throw new Error("저장소를 초기화하지 못했습니다.");
+}
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+const MAX_ATTEMPTS = 10;
+
+async function redisMutate<T>(r: Redis, fn: (db: DB) => T): Promise<T> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const { db, ver } = await redisRead(r);
+    const result = fn(db); // 충돌 시 다시 실행되므로 fn은 db만 바꿔야 한다.
+    const ok = await r.eval(CAS_SCRIPT, [DATA_KEY, VER_KEY], [ver, blob(db)]);
+    if (Number(ok) === 1) {
+      if (db.events.length) await r.rpush(EVENTS_KEY, ...db.events.map((e) => JSON.stringify(e)));
+      return result;
+    }
+    await sleep(15 + Math.random() * 60 * (attempt + 1));
+  }
+  throw new Error("동시에 저장하는 사람이 많아 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+}
+
+// ───────────────────────── 파일 백엔드 ─────────────────────────
+
+function fileWrite(data: DB) {
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   const tmp = `${FILE}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 1));
   fs.renameSync(tmp, FILE);
 }
 
-export function getDb(): DB {
-  const g = globalThis as Holder;
-  if (!g.__historyLabDb) g.__historyLabDb = load();
-  return g.__historyLabDb;
+function fileLoad(): DB {
+  try {
+    return withDefaults(JSON.parse(fs.readFileSync(FILE, "utf8")) as DB);
+  } catch {
+    const seed = createSeed();
+    fileWrite(seed);
+    return seed;
+  }
 }
 
-/** 데이터를 바꾸고 바로 파일에 저장한다. */
-export function mutate<T>(fn: (db: DB) => T): T {
-  const db = getDb();
+function fileDb(): DB {
+  const g = globalThis as Holder;
+  return (g.__historyLabDb ??= fileLoad());
+}
+
+// ───────────────────────── 공개 함수 ─────────────────────────
+
+/**
+ * 현재 데이터를 읽는다. 읽기 전용으로만 쓰고, 바꿀 때는 mutate를 쓴다.
+ * Redis 모드에서는 events가 비어 있다 (getEvents 사용).
+ */
+export async function getDb(): Promise<DB> {
+  const r = redis();
+  return r ? (await redisRead(r)).db : fileDb();
+}
+
+/** 데이터를 바꾸고 바로 저장한다. fn은 (충돌 시) 여러 번 실행될 수 있으니 db만 바꿔야 한다. */
+export async function mutate<T>(fn: (db: DB) => T): Promise<T> {
+  const r = redis();
+  if (r) return redisMutate(r, fn);
+  const db = fileDb();
   const result = fn(db);
-  write(db);
+  fileWrite(db);
   return result;
 }
 
-export function replaceDb(next: DB) {
+export async function replaceDb(next: DB) {
+  const r = redis();
+  if (r) {
+    await r.eval(REPLACE_SCRIPT, [DATA_KEY, VER_KEY, EVENTS_KEY], [blob(next)]);
+    return;
+  }
   (globalThis as Holder).__historyLabDb = next;
-  write(next);
+  fileWrite(next);
+}
+
+export async function getEvents(): Promise<LogEvent[]> {
+  const r = redis();
+  if (!r) return fileDb().events;
+  const rows = await r.lrange<string>(EVENTS_KEY, 0, -1);
+  return rows.map((x) => JSON.parse(x) as LogEvent);
+}
+
+export async function countEvents(): Promise<number> {
+  const r = redis();
+  return r ? Number(await r.llen(EVENTS_KEY)) : fileDb().events.length;
 }
 
 export function logEvent(db: DB, actor: string, type: string, data?: Record<string, unknown>) {

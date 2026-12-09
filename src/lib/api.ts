@@ -16,8 +16,8 @@ export async function requireTeacher(): Promise<NextResponse | null> {
 }
 
 /** 해당 차시가 진행 중일 때만 학생 입력을 받는다. */
-export function requireActiveLesson(n: number): NextResponse | null {
-  const active = getDb().settings.activeLesson;
+export async function requireActiveLesson(n: number): Promise<NextResponse | null> {
+  const active = (await getDb()).settings.activeLesson;
   if (active !== n) {
     return jsonError(
       active === 0

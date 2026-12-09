@@ -36,9 +36,18 @@ npm run dev                  # 개발 모드: http://localhost:3000
 - 시연 응답은 `[시연 응답]`으로 시작하며, 대화 로그 CSV의 `시연 응답` 열이 1입니다. 분석에서 빼 주세요.
 - 프롬프트는 `src/lib/ai.ts`에 있습니다. 교사가 등록한 사료만 근거로 들고, 사료가 없으면 수치·인용을 지어내지 않도록 했습니다.
 
+## Vercel 배포
+
+1. GitHub 저장소를 Vercel에서 Import합니다 (Framework: Next.js, 설정 변경 불필요).
+2. 프로젝트 **Storage** 탭 → **Upstash Redis** 생성·연결 (무료 플랜 가능, 리전은 가까운 곳 권장). 연결하면 `UPSTASH_REDIS_REST_*`(또는 `KV_REST_API_*`) 환경변수가 자동으로 추가됩니다.
+3. **Settings → Environment Variables**에 `TEACHER_PASSCODE`, `SESSION_SECRET`(긴 임의 문자열), `ANTHROPIC_API_KEY`를 추가합니다.
+4. **Redeploy** 합니다.
+
+Redis 없이 Vercel에 올리면 데이터가 사라지므로, 저장소가 연결되지 않은 채 `VERCEL` 환경에서 실행되면 오류를 내도록 했습니다.
+
 ## 데이터
 
-- 모든 기록은 `data/db.json` 파일 하나에 저장됩니다(`DATA_FILE`로 위치 변경). 한 학급 규모 수업을 서버 한 대로 운영하는 것을 전제로 합니다.
+- 로컬에서는 `data/db.json` 파일 하나에 저장됩니다(`DATA_FILE`로 위치 변경). Vercel에서는 Upstash Redis에 저장합니다. 전체 데이터를 JSON 하나로 저장하고, 동시에 저장할 때는 버전을 비교해 충돌 시 자동으로 다시 시도합니다. 활동 이벤트 로그는 별도 리스트에 쌓습니다.
 - 교사 화면 **데이터 내보내기**에서 CSV(엑셀용 UTF-8)와 전체 JSON 백업을 받을 수 있습니다.
 - 학생은 실명 대신 익명 코드로 입장합니다.
 

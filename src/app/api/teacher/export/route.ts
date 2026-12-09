@@ -3,7 +3,7 @@ import { jsonError } from "@/lib/auth";
 import { requireTeacher } from "@/lib/api";
 import { EXPERTS, REVIEW_CHECKS, TEAM_FIELDS } from "@/lib/constants";
 import { toCsv } from "@/lib/csv";
-import { getDb, teamOfPair } from "@/lib/db";
+import { getDb, getEvents, teamOfPair } from "@/lib/db";
 import { factorLabel, perspectiveTags } from "@/lib/logic";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +13,13 @@ export async function GET(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
   const kind = new URL(req.url).searchParams.get("kind") ?? "students";
-  const db = getDb();
+  const db = await getDb();
   const label = (e: string) => EXPERTS[e as keyof typeof EXPERTS]?.label ?? e;
   let rows: (string | number | boolean | undefined)[][] = [];
 
   switch (kind) {
     case "json": {
-      return new NextResponse(JSON.stringify(db, null, 2), {
+      return new NextResponse(JSON.stringify({ ...db, events: await getEvents() }, null, 2), {
         headers: {
           "content-type": "application/json; charset=utf-8",
           "content-disposition": `attachment; filename="history-lab-${stamp()}.json"`,
@@ -139,7 +139,7 @@ export async function GET(req: Request) {
     }
     case "events": {
       rows.push(["시각", "주체", "종류", "내용"]);
-      for (const e of db.events) rows.push([e.at, e.actor, e.type, e.data ? JSON.stringify(e.data) : ""]);
+      for (const e of await getEvents()) rows.push([e.at, e.actor, e.type, e.data ? JSON.stringify(e.data) : ""]);
       break;
     }
     default:

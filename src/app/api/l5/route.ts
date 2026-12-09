@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 
 const FIELD_KEYS: TeamFieldKey[] = ["argument", "claim", "counter", "response"];
 
-function view(s: Student) {
-  const db = getDb();
+async function view(s: Student) {
+  const db = await getDb();
   const individual = db.l5Individual[s.code] ?? null;
   const submitted = !!individual?.submittedAt;
   const teamId = teamOfPair(db, s.pair);
@@ -37,17 +37,17 @@ function view(s: Student) {
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  return NextResponse.json(view(s));
+  return NextResponse.json(await view(s));
 }
 
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(5);
+  const blocked = await requireActiveLesson(5);
   if (blocked) return blocked;
   const body = await readJson(req);
   const action = str(body.action, 30);
-  const db = getDb();
+  const db = await getDb();
   const mine = db.l5Individual[s.code];
 
   if (action === "saveIndividual" || action === "submitIndividual") {
@@ -56,11 +56,11 @@ export async function POST(req: Request) {
     const text = str(body.text);
     const submit = action === "submitIndividual";
     if (submit && text.trim().length < 10) return jsonError("10자 이상 써 주세요.");
-    mutate((d) => {
+    await mutate((d) => {
       d.l5Individual[s.code] = { text, updatedAt: now(), ...(submit ? { submittedAt: now() } : {}) };
       if (submit) logEvent(d, s.code, "l5.individual.submit", { length: text.length });
     });
-    return NextResponse.json(view(s));
+    return NextResponse.json(await view(s));
   }
 
   if (action === "saveTeamField" || action === "submitTeam") {
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
       const key = str(body.key, 20) as TeamFieldKey;
       if (!FIELD_KEYS.includes(key)) return jsonError("알 수 없는 항목입니다.");
       const text = str(body.text);
-      mutate((d) => {
+      await mutate((d) => {
         const t = (d.l5Teams[teamId] ??= { fields: {} });
         t.fields[key] = { text, updatedAt: now(), by: s.code };
       });
@@ -81,14 +81,14 @@ export async function POST(req: Request) {
       if (!fields.argument?.text.trim() || !fields.claim?.text.trim()) {
         return jsonError("공동 논증문과 핵심 주장을 채운 뒤 제출해 주세요.");
       }
-      mutate((d) => {
+      await mutate((d) => {
         const t = (d.l5Teams[teamId] ??= { fields: {} });
         t.submittedAt = now();
         t.submittedBy = s.code;
         logEvent(d, `team:${teamId}`, "l5.team.submit", { by: s.code });
       });
     }
-    return NextResponse.json(view(s));
+    return NextResponse.json(await view(s));
   }
   return jsonError("알 수 없는 요청입니다.");
 }

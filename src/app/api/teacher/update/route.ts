@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   switch (action) {
     case "settings": {
       const patch = (body.patch ?? {}) as Partial<Settings>;
-      mutate((db) => {
+      await mutate((db) => {
         const s = db.settings;
         if (patch.activeLesson !== undefined && [0, 1, 2, 3, 4, 5].includes(Number(patch.activeLesson))) {
           s.activeLesson = Number(patch.activeLesson) as LessonNo;
@@ -49,7 +49,7 @@ export async function POST(req: Request) {
         teams.set(team, { id: team, name: `${team}팀` });
       }
       if (!students.length) return jsonError("명단이 비어 있습니다.");
-      mutate((db) => {
+      await mutate((db) => {
         db.students = students;
         db.pairs = [...pairs.values()].sort((a, b) => a.id.localeCompare(b.id));
         db.teams = [...teams.values()].sort((a, b) => a.id.localeCompare(b.id));
@@ -71,14 +71,14 @@ export async function POST(req: Request) {
           body: str(raw.body, 20000),
         });
       }
-      mutate((db) => {
+      await mutate((db) => {
         db.sources = sources;
         logEvent(db, "teacher", "sources", { count: sources.length });
       });
       break;
     }
     case "case": {
-      mutate((db) => {
+      await mutate((db) => {
         db.caseMaterial = { title: str(body.title, 300) || "중동 분쟁 사례 자료", body: str(body.body, 50000) };
         logEvent(db, "teacher", "caseMaterial");
       });
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
     case "l2Questions": {
       const lines = str(body.text, 10000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       if (!lines.length) return jsonError("문항을 한 개 이상 입력해 주세요.");
-      mutate((db) => {
+      await mutate((db) => {
         db.l2Questions = lines.map((text, i) => ({ id: `q${i + 1}`, text }));
         logEvent(db, "teacher", "l2Questions", { count: lines.length });
       });
@@ -96,16 +96,17 @@ export async function POST(req: Request) {
     case "factors": {
       // 한 줄에 "범주,요인"  예: 경제,대공황과 경제 위기
       const lines = str(body.text, 10000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const current = await getDb();
       const factors: Factor[] = [];
       for (const [i, line] of lines.entries()) {
         const idx = line.search(/[,\t]/);
         const cat = CATEGORY_WORDS[line.slice(0, idx).trim()];
         const label = line.slice(idx + 1).trim();
         if (idx < 0 || !cat || !label) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (정치/경제/사회문화,요인)`);
-        const existing = getDb().factors.find((f) => f.label === label);
+        const existing = current.factors.find((f) => f.label === label);
         factors.push({ id: existing?.id ?? `f-${i + 1}-${Date.now().toString(36)}`, label, category: cat });
       }
-      mutate((db) => {
+      await mutate((db) => {
         db.factors = factors;
         logEvent(db, "teacher", "factors", { count: factors.length });
       });
@@ -113,7 +114,7 @@ export async function POST(req: Request) {
     }
     case "l3": {
       const op = str(body.op, 20);
-      mutate((db) => {
+      await mutate((db) => {
         if (op === "clearDemo") {
           for (const [k, v] of Object.entries(db.l3)) if (v.demo) delete db.l3[k];
         } else if (op === "reseedDemo") {
@@ -137,7 +138,7 @@ export async function POST(req: Request) {
     case "review": {
       const code = str(body.code, 20);
       const checksRaw = (body.checks ?? {}) as Record<string, unknown>;
-      mutate((db) => {
+      await mutate((db) => {
         db.reviews[code] = {
           checks: {
             newPerspective: !!checksRaw.newPerspective,
@@ -155,7 +156,7 @@ export async function POST(req: Request) {
       // 학생이 제출한 것을 다시 고칠 수 있게 연다 (기록은 남김)
       const kind = str(body.kind, 10);
       const id = str(body.id, 20);
-      mutate((db) => {
+      await mutate((db) => {
         if (kind === "l1" && db.l1[id]) delete db.l1[id].submittedAt;
         if (kind === "l2" && db.l2[id]) delete db.l2[id].submittedAt;
         if (kind === "l4" && db.l4[id]) delete db.l4[id].submittedAt;
@@ -167,7 +168,7 @@ export async function POST(req: Request) {
     }
     case "reset": {
       if (body.confirm !== "RESET") return jsonError("확인 문구가 맞지 않습니다.");
-      replaceDb(createSeed());
+      await replaceDb(createSeed());
       break;
     }
     default:

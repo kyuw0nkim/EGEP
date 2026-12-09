@@ -51,7 +51,7 @@ export async function currentStudent() {
   const jar = await cookies();
   const code = verify(jar.get(STUDENT_COOKIE)?.value);
   if (!code) return null;
-  return findStudent(getDb(), code) ?? null;
+  return findStudent(await getDb(), code) ?? null;
 }
 
 export async function isTeacher() {

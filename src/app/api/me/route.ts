@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const db = getDb();
+  const db = await getDb();
   const team = teamOfPair(db, s.pair);
   return NextResponse.json({
     code: s.code,

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const db = getDb();
+  const db = await getDb();
   return NextResponse.json({ questions: db.l2Questions, response: db.l2[s.code] ?? null });
 }
 
@@ -16,16 +16,16 @@ export async function GET() {
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(2);
+  const blocked = await requireActiveLesson(2);
   if (blocked) return blocked;
   const body = await readJson<{ action?: string; answers?: Record<string, unknown> }>(req);
-  const db = getDb();
+  const db = await getDb();
   if (db.l2[s.code]?.submittedAt) return jsonError("이미 제출했습니다.", 409);
   const answers: Record<string, string> = {};
   for (const q of db.l2Questions) answers[q.id] = str(body.answers?.[q.id], 5000);
   const submit = body.action === "submit";
   if (submit && db.l2Questions.some((q) => !answers[q.id].trim())) return jsonError("모든 문항에 답해 주세요.");
-  const response = mutate((d) => {
+  const response = await mutate((d) => {
     const r = { answers, updatedAt: now(), ...(submit ? { submittedAt: now() } : {}) };
     d.l2[s.code] = r;
     if (submit) logEvent(d, s.code, "l2.submit");

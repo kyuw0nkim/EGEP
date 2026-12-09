@@ -8,22 +8,22 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  return NextResponse.json({ writing: getDb().l1[s.code] ?? null });
+  return NextResponse.json({ writing: (await getDb()).l1[s.code] ?? null });
 }
 
 /** 1차시 사전 글쓰기: 저장(save) / 제출(submit). 제출 후에는 고칠 수 없다. */
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(1);
+  const blocked = await requireActiveLesson(1);
   if (blocked) return blocked;
   const body = await readJson(req);
   const action = str(body.action, 20);
   const text = str(body.text);
-  const existing = getDb().l1[s.code];
+  const existing = (await getDb()).l1[s.code];
   if (existing?.submittedAt) return jsonError("이미 제출했습니다.", 409);
   if (action === "submit" && text.trim().length < 10) return jsonError("10자 이상 써 주세요.");
-  const writing = mutate((db) => {
+  const writing = await mutate((db) => {
     const w = { text, updatedAt: now(), ...(action === "submit" ? { submittedAt: now() } : {}) };
     db.l1[s.code] = w;
     if (action === "submit") logEvent(db, s.code, "l1.submit", { length: text.length });

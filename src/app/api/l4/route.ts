@@ -7,9 +7,11 @@ import { getDb, getL4, logEvent, mutate, newId, now, pairMembers } from "@/lib/d
 import { EXPERT_IDS, type ChatMessage, type ExpertId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+// 전문가(Claude) 응답을 기다리는 동안 서버리스 함수가 끊기지 않도록 한다.
+export const maxDuration = 60;
 
-function view(pairId: string) {
-  const db = getDb();
+async function view(pairId: string) {
+  const db = await getDb();
   return {
     pairId,
     members: pairMembers(db, pairId),
@@ -26,7 +28,7 @@ function view(pairId: string) {
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  return NextResponse.json(view(s.pair));
+  return NextResponse.json(await view(s.pair));
 }
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
@@ -34,14 +36,14 @@ const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(4);
+  const blocked = await requireActiveLesson(4);
   if (blocked) return blocked;
 
   const body = await readJson(req);
   const action = str(body.action, 30);
   const pairId = s.pair;
   const actor = `pair:${pairId}`;
-  const db = getDb();
+  const db = await getDb();
   const current = getL4(db, pairId);
   const members = pairMembers(db, pairId);
 
@@ -56,7 +58,7 @@ export async function POST(req: Request) {
       const field = str(body.field, 30);
       if (!["question", "comparisonNote", "draft", "reflection"].includes(field)) return jsonError("알 수 없는 항목입니다.");
       const value = str(body.value);
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         (l4 as unknown as Record<string, string>)[field] = value;
         l4.updatedAt = now();
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
     }
     case "step": {
       const step = Math.min(5, Math.max(1, Number(body.step) || 1));
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         if (l4.step !== step) logEvent(d, actor, "l4.step", { step });
         l4.step = step;
@@ -79,7 +81,7 @@ export async function POST(req: Request) {
       if (!ids.has(a) || !ids.has(b)) return jsonError("원인과 영향받는 요인을 골라 주세요.");
       if (a === b) return jsonError("서로 다른 두 요인을 골라 주세요.");
       if (current.links.some((l) => l.a === a && l.b === b)) return jsonError("이미 추가한 관계입니다.");
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         l4.links.push({ id: newId("l-"), a, b, reason: str(body.reason, 1000), at: now() });
         l4.updatedAt = now();
@@ -89,7 +91,7 @@ export async function POST(req: Request) {
     }
     case "removeLink": {
       const id = str(body.id, 60);
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         l4.links = l4.links.filter((l) => l.id !== id);
         logEvent(d, actor, "l4.link.remove", { id });
@@ -102,7 +104,7 @@ export async function POST(req: Request) {
       if (current.messages.some((m) => m.mode === "l4-review")) {
         return jsonError("전문가 초안 검토를 시작한 뒤에는 순위를 바꿀 수 없습니다.", 409);
       }
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         l4.ranking = r as ExpertId[];
         logEvent(d, actor, "l4.ranking", { ranking: r });
@@ -133,7 +135,7 @@ export async function POST(req: Request) {
         console.error("expert chat failed", err);
         return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
       }
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         l4.messages.push(studentMsg, {
           id: newId("m-"),
@@ -165,7 +167,7 @@ export async function POST(req: Request) {
         console.error("draft review failed", err);
         return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
       }
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         const at = now();
         l4.draftVersions.push({ text: draft, at, reason: "review", reviewer: expert });
@@ -181,7 +183,7 @@ export async function POST(req: Request) {
     case "submit": {
       const draft = current.draft.trim();
       if (draft.length < 30) return jsonError("설명문을 30자 이상 써 주세요.");
-      mutate((d) => {
+      await mutate((d) => {
         const l4 = getL4(d, pairId);
         const at = now();
         l4.finalText = draft;
@@ -194,5 +196,5 @@ export async function POST(req: Request) {
     default:
       return jsonError("알 수 없는 요청입니다.");
   }
-  return NextResponse.json(view(pairId));
+  return NextResponse.json(await view(pairId));
 }
