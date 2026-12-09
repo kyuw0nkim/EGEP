@@ -35,7 +35,7 @@ export default function LessonRouter() {
         </>
       )}
       <p className="s-muted">
-        {me.pair}조 · 짝: {partner || "없음"}
+        {me.pair}조 짝: {partner || "없음"}
       </p>
     </StudentShell>
   );

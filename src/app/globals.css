@@ -1,8 +1,8 @@
 /* ---------- 색 토큰 ----------
  * 포인트 색: 능소화 사진 팔레트
- *   brick #bb401c · orange #e45d1e · coral #ff8057 · apricot #ffb053 · olive #728321
+ *   brick #bb401c, orange #e45d1e, coral #ff8057, apricot #ffb053, olive #728321
  * 대비 기준(WCAG AA): 흰 글자는 brick(5.4:1)과 그보다 진한 색 위에만 올립니다.
- * orange·coral·apricot은 어두운 배경 위 강조나 어두운 글자와만 씁니다.
+ * orange, coral, apricot은 어두운 배경 위 강조나 어두운 글자와만 씁니다.
  */
 :root {
   --brick: #bb401c;
@@ -26,14 +26,14 @@
   --s-muted: #646b5a;
   --s-faint: #6c725f;
   --s-on-accent: #ffffff; /* 벽돌색(brick) 버튼 위의 글자 */
-  --s-accent: var(--brick); /* 버튼·선택 표시 */
+  --s-accent: var(--brick); /* 버튼, 선택 표시 */
   --s-accent-hover: var(--brick-deep);
   --s-accent-ink: var(--brick-deep); /* 흰 바탕 위 강조 글자 */
   --s-accent-tint: #fdf1ea;
   --s-accent-line: #efc7b3;
   --s-ok: var(--olive-deep);
   --s-danger: #b42318;
-  /* 입력창·선택 칸의 테두리는 배경과 3:1 이상 (WCAG 1.4.11) */
+  /* 입력창, 선택 칸의 테두리는 배경과 3:1 이상 (WCAG 1.4.11) */
   --s-control-line: #8c8473;
 
   /* 교사 화면: 따뜻한 밝은 바탕 + 짙은 숲색 사이드바 */
@@ -46,7 +46,7 @@
   --t-text: #24291f;
   --t-text-2: #384030;
   --t-muted: #646b5a;
-  --t-faint: #6c725f; /* 흰 바탕·베이지 바탕 모두 4.5:1 이상 */
+  --t-faint: #6c725f; /* 흰 바탕, 베이지 바탕 모두 4.5:1 이상 */
   --t-control-line: #8c8473; /* 입력창 테두리: 흰 바탕 3.7:1 */
   --t-side: #1f2a17;
   --t-side-hover: #2b3820;
@@ -269,7 +269,7 @@ button.s-expert.selected:hover:not(:disabled) { border-color: var(--s-accent); b
   .s-tab { scroll-snap-align: start; }
   .s-between { flex-wrap: wrap; }
 }
-/* 손가락으로 누르는 화면(태블릿·휴대폰)에서는 누르는 곳을 44px 이상으로 */
+/* 손가락으로 누르는 화면(태블릿, 휴대폰)에서는 누르는 곳을 44px 이상으로 */
 @media (pointer: coarse) {
   .btn-ghost, .btn-small, .s-tab { min-height: 44px; }
   .s-author button { min-height: 44px; padding-inline: 16px; }
@@ -408,7 +408,7 @@ button.t-nav { background: none; border-top: 0; border-right: 0; border-bottom: 
   .t-title { font-size: 22px; }
 }
 
-/* ---------- 확인 창 · 알림 (두 화면 공통) ---------- */
+/* ---------- 확인 창과 알림 (두 화면 공통) ---------- */
 .fb-dialog { border: 1px solid; border-radius: 18px; padding: 22px 24px; width: min(440px, calc(100vw - 32px)); max-width: none; box-shadow: 0 24px 60px rgba(40, 28, 10, 0.28); }
 .fb-dialog::backdrop { background: rgba(30, 24, 14, 0.5); }
 .fb-dialog[open] { animation: rise 160ms ease-out both; }

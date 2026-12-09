@@ -31,16 +31,16 @@ export default function TeacherSetup() {
 
   return (
     <>
-      <p className="t-kicker">SETUP · TEACHER VIEW</p>
+      <p className="t-kicker">SETUP TEACHER VIEW</p>
       <h1 className="t-title">수업 설정</h1>
-      <p className="t-lead">학생 화면에 열 차시를 고르고, 명단·사료·문항을 준비합니다.</p>
+      <p className="t-lead">학생 화면에 열 차시를 고르고, 명단, 사료, 문항을 준비합니다.</p>
 
       <nav className="t-jump" aria-label="이 화면의 구역">
         <a href="#sec-lesson">진행 차시</a>
         <a href="#sec-roster">학급 명단</a>
         <a href="#sec-l3">3차시 기록</a>
         <a href="#sec-sources">사료</a>
-        <a href="#sec-lists">요인·문항</a>
+        <a href="#sec-lists">요인, 문항</a>
         <a href="#sec-case">5차시 사례 자료</a>
         <a href="#sec-l4">4차시 설정</a>
         <a href="#sec-reset">초기화</a>
@@ -73,7 +73,7 @@ export default function TeacherSetup() {
       <div className="t-grid2 t-section" id="sec-lists">
         <TextListCard
           title="4차시 원인 요인 목록"
-          help="한 줄에 '범주,요인'. 범주는 정치·경제·사회문화 중 하나입니다. 원인 연결 단계의 선택지와 게시판 관점 태그에 쓰입니다."
+          help="한 줄에 '범주,요인'. 범주는 정치, 경제, 사회문화 중 하나입니다. 원인 연결 단계의 선택지와 게시판 관점 태그에 쓰입니다."
           initial={state.factors.map((f) => `${EXPERTS[f.category].label},${f.label}`).join("\n")}
           onSave={(text) => run("factors", { action: "factors", text })}
           note={note("factors")}
@@ -156,7 +156,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
       <div className="t-grid2">
         <div>
           <p className="t-help">
-            한 줄에 &lsquo;학생코드,조,팀&rsquo;. 같은 조 두 명은 3·4차시에 함께 탐구하고, 같은 팀의 두 조는 5차시에 4인 집단이 됩니다. 실명 대신 익명 코드를 써 주세요.
+            한 줄에 &lsquo;학생코드,조,팀&rsquo;. 같은 조 두 명은 3, 4차시에 함께 탐구하고, 같은 팀의 두 조는 5차시에 4인 집단이 됩니다. 실명 대신 익명 코드를 써 주세요.
           </p>
           <textarea className="t-textarea" aria-label="학급 명단 (학생코드,조,팀)" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="t-toolbar" style={{ marginTop: 8 }}>

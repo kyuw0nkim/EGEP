@@ -10,7 +10,7 @@ import { useMe } from "@/lib/useMe";
 import type { L5Team, TeamFieldKey, Writing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
-const BADGE = "5차시 · 사후 탐구";
+const BADGE = "5차시 사후 탐구";
 
 interface L5View {
   code: string;
@@ -59,7 +59,7 @@ export default function Lesson5() {
   );
 }
 
-/* STEP 1 · 나의 두 번째 생각 (개인, 1차시와 같은 질문) */
+/* STEP 1 나의 두 번째 생각 (개인, 1차시와 같은 질문) */
 function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => void }) {
   const [text, setText] = useState(view.individual?.text ?? "");
   const [error, setError] = useState("");
@@ -92,7 +92,7 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
 
   return (
     <>
-      <p className="s-kicker">STEP 1 · 나의 두 번째 생각</p>
+      <p className="s-kicker">STEP 1 나의 두 번째 생각</p>
       <h1 className="s-title">{MODERN_WAR_QUESTION}</h1>
       <p className="s-lead" id="l5-prompt">
         {MODERN_WAR_PROMPT}
@@ -142,7 +142,7 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
 function AfterIndividual({ view }: { view: L5View }) {
   return (
     <>
-      <p className="s-kicker">STEP 1 · 제출 완료</p>
+      <p className="s-kicker">STEP 1 제출 완료</p>
       <h1 className="s-title">두 번째 생각을 제출했습니다.</h1>
       <p className="s-lead" role="status">
         <span className="s-pulse" aria-hidden />
@@ -151,11 +151,11 @@ function AfterIndividual({ view }: { view: L5View }) {
       {view.pre ? (
         <div className="s-two">
           <div className="s-box">
-            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>1차시 · 나의 첫 번째 생각</h2>
+            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>1차시 나의 첫 번째 생각</h2>
             <p className="s-pre">{view.pre.text}</p>
           </div>
           <div className="s-box">
-            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>5차시 · 나의 두 번째 생각</h2>
+            <h2 style={{ margin: "0 0 6px", fontSize: 15 }}>5차시 나의 두 번째 생각</h2>
             <p className="s-pre">{view.individual?.text}</p>
           </div>
         </div>
@@ -168,7 +168,7 @@ function AfterIndividual({ view }: { view: L5View }) {
   );
 }
 
-/* STEP 2 · 4인 협력 논증 */
+/* STEP 2 4인 협력 논증 */
 function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => void }) {
   const team = view.team!;
   const submitted = !!team.state.submittedAt;
@@ -243,7 +243,7 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
 
   return (
     <>
-      <p className="s-kicker">STEP 2 · 4인 협력 논증</p>
+      <p className="s-kicker">STEP 2 4인 협력 논증</p>
       <h1 className="s-title">이 분쟁은 왜 일어났을까?</h1>
       <p className="s-lead">
         {team.name} ({team.members.join(", ")})가 함께 자료를 읽고 논증문을 씁니다. 서로 다른 관점을 반드시 하나로 합칠 필요는 없습니다. 의견이 갈리면 근거와 함께 그대로 적어 주세요.
@@ -270,7 +270,7 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
               </h2>
               {meta && (
                 <span className="s-muted">
-                  마지막 수정 {meta.by} · {fmtTime(meta.updatedAt)}
+                  마지막 수정 {meta.by} {fmtTime(meta.updatedAt)}
                 </span>
               )}
             </div>
@@ -301,7 +301,7 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
           <SaveState
             status={autosave.status}
             onRetry={autosave.retry}
-            extra={<span className="s-muted">{autosave.status !== "idle" ? " · " : ""}한 칸은 한 사람씩 쓰는 것이 좋습니다.</span>}
+            extra={<span className="s-muted">{autosave.status !== "idle" ? " " : ""}한 칸은 한 사람씩 쓰는 것이 좋습니다.</span>}
           />
         </p>
         {submitted ? (

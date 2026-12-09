@@ -10,7 +10,7 @@ import type { DB, L4Pair, LogEvent } from "./types";
  *    서버리스 인스턴스가 여러 개라서 매 요청마다 새로 읽고, 쓸 때는 버전을 비교해
  *    다른 학생의 저장을 덮어쓰지 않도록 충돌 시 다시 시도한다.
  *    활동 이벤트 로그는 크기가 계속 커지므로 별도 리스트에 쌓는다.
- *  - 없으면 data/db.json 파일에 저장한다 (로컬 개발·교실 서버 한 대 운영용).
+ *  - 없으면 data/db.json 파일에 저장한다 (로컬 개발, 교실 서버 한 대 운영용).
  */
 
 const FILE = process.env.DATA_FILE || path.join(process.cwd(), "data", "db.json");

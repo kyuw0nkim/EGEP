@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 
 /**
  * 확인 창과 알림(토스트).
- * - 브라우저 기본 confirm()/prompt() 대신 쓴다. 화면 테마에 맞고, 키보드·스크린리더로 쓸 수 있다.
+ * - 브라우저 기본 confirm()/prompt() 대신 쓴다. 화면 테마에 맞고, 키보드, 스크린리더로 쓸 수 있다.
  * - 확인 창은 <dialog>의 showModal()을 써서 포커스가 창 안에 머물고 Esc로 닫힌다. 닫으면 눌렀던 버튼으로 포커스가 돌아간다.
  */
 

@@ -11,10 +11,10 @@ import { OfflineBanner } from "@/components/Status";
 
 const NAV = [
   { href: "/teacher", label: "수업 설정" },
-  { href: "/teacher/l1", label: "1차시 · 사전 글쓰기" },
-  { href: "/teacher/l2", label: "2차시 · 배경지식 확인" },
-  { href: "/teacher/l4", label: "4차시 · 설명문 게시판" },
-  { href: "/teacher/l5", label: "5차시 · 관점 변화 분석" },
+  { href: "/teacher/l1", label: "1차시 사전 글쓰기" },
+  { href: "/teacher/l2", label: "2차시 배경지식 확인" },
+  { href: "/teacher/l4", label: "4차시 설명문 게시판" },
+  { href: "/teacher/l5", label: "5차시 관점 변화 분석" },
   { href: "/teacher/export", label: "데이터 내보내기" },
 ];
 
@@ -23,7 +23,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   const router = useRouter();
   const { data, error, reload } = usePolling<TeacherState>("/api/teacher/state", 5000);
   const current = NAV.find((n) => n.href === pathname)?.label ?? "";
-  useDocumentTitle(current ? `${current} · 교사` : "교사");
+  useDocumentTitle(current ? `${current} - 교사` : "교사");
 
   if (error?.status === 401) return <TeacherLogin onDone={reload} />;
   if (!data)

@@ -38,7 +38,7 @@ export function StudentShell({
           <div className="s-row">
             {code && (
               <button className="btn-ghost" onClick={logout}>
-                {code} · 나가기<span className="sr-only"> (다른 학생 코드로 입장)</span>
+                {code} 나가기<span className="sr-only"> (다른 학생 코드로 입장)</span>
               </button>
             )}
             <span className="s-badge">{badge}</span>

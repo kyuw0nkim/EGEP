@@ -24,7 +24,7 @@ export function demoL3(pairIds: string[]): Record<string, L3Pair> {
     out[id] = {
       firstThought: "제2차 세계대전은 경제 위기와 국가 간 갈등 때문에 일어났다고 생각한다.",
       summaries: {
-        politics: "독일의 팽창정책을 영국·프랑스가 제때 막지 못한 것이 전쟁으로 이어졌다.",
+        politics: "독일의 팽창정책을 영국, 프랑스가 제때 막지 못한 것이 전쟁으로 이어졌다.",
         economy: "대공황으로 생활이 어려워지자 사람들이 극단적인 해결책을 지지하게 되었다.",
         society: "민족주의와 선전이 사람들을 전쟁에 동원하는 데 큰 역할을 했다.",
       },
@@ -62,7 +62,7 @@ export function createSeed(): DB {
     factors: [
       { id: "f-depression", label: "대공황과 경제 위기", category: "economy" },
       { id: "f-unemployment", label: "실업 증가와 생활고", category: "economy" },
-      { id: "f-resources", label: "자원·시장 확보 경쟁", category: "economy" },
+      { id: "f-resources", label: "자원, 시장 확보 경쟁", category: "economy" },
       { id: "f-instability", label: "정치적 불안", category: "politics" },
       { id: "f-extremism", label: "극단주의 세력 성장", category: "politics" },
       { id: "f-expansion", label: "팽창정책", category: "politics" },

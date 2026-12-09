@@ -64,7 +64,7 @@ export default function StudentLogin() {
               />
             </label>
             <span id="code-hint" className="s-hint" style={{ marginTop: -6 }}>
-              대문자·소문자는 구분하지 않아요.
+              대문자, 소문자는 구분하지 않아요.
             </span>
             <button className="btn-primary" disabled={!code.trim() || busy}>
               {busy ? "입장하는 중…" : "입장하기 →"}

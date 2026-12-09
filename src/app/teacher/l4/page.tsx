@@ -50,7 +50,7 @@ export default function TeacherL4() {
 
   return (
     <>
-      <p className="t-kicker">LESSON 04 · TEACHER VIEW</p>
+      <p className="t-kicker">LESSON 04 TEACHER VIEW</p>
       <h1 className="t-title">역사적 설명문 공유 게시판</h1>
       <p className="t-lead">2인 1조로 작성한 제2차 세계대전의 원인 설명문을 한곳에 모아 확인합니다. 교사가 공개하면 제출한 조는 다른 조의 글을 볼 수 있습니다.</p>
 
@@ -155,7 +155,7 @@ export default function TeacherL4() {
         <div className="t-card t-section">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <h2 style={{ margin: 0 }}>
-              {detailPost.pairId}조 탐구 과정 · {detailPost.members.join(", ")}
+              {detailPost.pairId}조 탐구 과정 {detailPost.members.join(", ")}
             </h2>
             <span style={{ display: "flex", gap: 8 }}>
               {detailPost.submitted && (
@@ -211,18 +211,18 @@ function PairDetail({ pairId }: { pairId: string }) {
             l4.links.map((l) => (
               <p key={l.id}>
                 {factorLabel(state.factors, l.a)} → {factorLabel(state.factors, l.b)}
-                {l.reason && <span style={{ color: "var(--t-muted)" }}> · {l.reason}</span>}
+                {l.reason && <span style={{ color: "var(--t-muted)" }}> {l.reason}</span>}
               </p>
             ))
           )}
         </div>
         <div className="t-compare-box">
           <h3>관점 순위</h3>
-          <p>{l4.ranking.length ? l4.ranking.map((e, i) => `${i + 1}위 ${EXPERTS[e].label}`).join(" · ") : "—"}</p>
+          <p>{l4.ranking.length ? l4.ranking.map((e, i) => `${i + 1}위 ${EXPERTS[e].label}`).join(", ") : "—"}</p>
         </div>
         <div className="t-compare-box post">
           <h3>
-            {l4.submittedAt ? `최종 설명문 (${fmtTime(l4.submittedAt)} 제출)` : "작성 중 초안"} · 버전 {l4.draftVersions.length}개
+            {l4.submittedAt ? `최종 설명문 (${fmtTime(l4.submittedAt)} 제출)` : "작성 중 초안"}, 버전 {l4.draftVersions.length}개
           </h3>
           <p>{l4.finalText ?? (l4.draft || "—")}</p>
         </div>
@@ -239,8 +239,8 @@ function PairDetail({ pairId }: { pairId: string }) {
           ) : (
             reviews.map((r) => (
               <p key={r.id} style={{ marginBottom: 8 }}>
-                <strong>{EXPERTS[r.expert].label}</strong> · {fmtTime(r.at)}
-                {r.mock ? " · 시연" : ""}
+                <strong>{EXPERTS[r.expert].label}</strong> {fmtTime(r.at)}
+                {r.mock ? " 시연" : ""}
                 <br />
                 {r.text}
               </p>
@@ -254,7 +254,7 @@ function PairDetail({ pairId }: { pairId: string }) {
             {compareMsgs.map((m) => (
               <div key={m.id} className={`m ${m.role}`}>
                 <div className="who">
-                  {m.role === "student" ? `${m.author} → ${EXPERTS[m.expert].label}` : `${EXPERTS[m.expert].label} 전문가${m.mock ? " (시연)" : ""}`} · {fmtTime(m.at)}
+                  {m.role === "student" ? `${m.author} → ${EXPERTS[m.expert].label}` : `${EXPERTS[m.expert].label} 전문가${m.mock ? " (시연)" : ""}`} {fmtTime(m.at)}
                 </div>
                 {m.text}
               </div>

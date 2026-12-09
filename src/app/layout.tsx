@@ -3,7 +3,7 @@ import { FeedbackProvider } from "@/components/Feedback";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "History Lab", template: "%s · History Lab" },
+  title: { default: "History Lab", template: "%s - History Lab" },
   description: "멀티 에이전트 기반 역사 탐구 수업",
 };
 

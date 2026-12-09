@@ -8,14 +8,14 @@ import { SaveState } from "@/components/Status";
 import { useMe } from "@/lib/useMe";
 import type { L2Response } from "@/lib/types";
 
-const BADGE = "2차시 · 배경지식 확인";
+const BADGE = "2차시 배경지식 확인";
 
 interface L2View {
   questions: { id: string; text: string }[];
   response: L2Response | null;
 }
 
-/** 2차시: 교과서 수업 뒤 배경·전개·결과를 스스로 정리하는 짧은 확인 활동 */
+/** 2차시: 교과서 수업 뒤 배경, 전개, 결과를 스스로 정리하는 짧은 확인 활동 */
 export default function Lesson2() {
   const { data: me } = useMe();
   const [view, setView] = useState<L2View | null>(null);
@@ -74,7 +74,7 @@ export default function Lesson2() {
   return (
     <StudentShell badge={BADGE} code={me.code}>
       <p className="s-kicker">오늘 배운 내용 정리</p>
-      <h1 className="s-title">제2차 세계대전의 배경·전개·결과</h1>
+      <h1 className="s-title">제2차 세계대전의 배경, 전개, 결과</h1>
       <p className="s-lead">교과서 수업에서 배운 내용을 자기 말로 정리해 보세요. 점수에 들어가지 않습니다.</p>
       {view.questions.map((q, i) => (
         <div key={q.id} className="s-section">

@@ -1,6 +1,6 @@
 import type { ExpertId, Factor, L4Pair } from "./types";
 
-/** 클라이언트·서버 공용 계산 (서버 전용 모듈을 import하지 않음) */
+/** 클라이언트, 서버 공용 계산 (서버 전용 모듈을 import하지 않음) */
 
 /** 다음에 초안을 보여줄 전문가: 요인 순위 3위 → 2위 */
 export function nextReviewer(l4: Pick<L4Pair, "ranking" | "messages">): ExpertId | null {

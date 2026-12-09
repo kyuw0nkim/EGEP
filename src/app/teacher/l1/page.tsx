@@ -16,7 +16,7 @@ export default function TeacherL1() {
 
   return (
     <>
-      <p className="t-kicker">LESSON 01 · TEACHER VIEW</p>
+      <p className="t-kicker">LESSON 01 TEACHER VIEW</p>
       <h1 className="t-title">사전 글쓰기 제출 현황</h1>
       <p className="t-lead">5분 영상을 함께 본 뒤, 학생이 개인 기기에서 쓴 첫 번째 생각을 확인합니다. 5초마다 새로 고칩니다.</p>
       <div className="t-stats">
@@ -30,7 +30,7 @@ export default function TeacherL1() {
         <div>
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
-          <div className="d">이 화면에서는 정치·경제·사회문화 범주를 학생에게 보여주지 않습니다.</div>
+          <div className="d">이 화면에서는 정치, 경제, 사회문화 범주를 학생에게 보여주지 않습니다.</div>
         </div>
       </div>
       <div className="t-table-wrap">

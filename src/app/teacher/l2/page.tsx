@@ -11,9 +11,9 @@ export default function TeacherL2() {
   const submitted = state.students.filter((s) => state.l2[s.code]?.submittedAt).length;
   return (
     <>
-      <p className="t-kicker">LESSON 02 · TEACHER VIEW</p>
+      <p className="t-kicker">LESSON 02 TEACHER VIEW</p>
       <h1 className="t-title">배경지식 확인</h1>
-      <p className="t-lead">교과서 수업 뒤 학생이 제2차 세계대전의 배경·전개·결과를 정리한 내용입니다. 문항은 수업 설정에서 바꿀 수 있습니다.</p>
+      <p className="t-lead">교과서 수업 뒤 학생이 제2차 세계대전의 배경, 전개, 결과를 정리한 내용입니다. 문항은 수업 설정에서 바꿀 수 있습니다.</p>
       <div className="t-stats">
         <Stat label="전체 학생" value={state.students.length} />
         <Stat label="제출" value={`${submitted}/${state.students.length}`} />

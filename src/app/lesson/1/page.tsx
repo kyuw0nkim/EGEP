@@ -9,9 +9,9 @@ import { SaveState } from "@/components/Status";
 import { useMe } from "@/lib/useMe";
 import type { Writing } from "@/lib/types";
 
-const BADGE = "1차시 · 사전 글쓰기";
+const BADGE = "1차시 사전 글쓰기";
 
-/** S0 사전 글쓰기: 영상은 교사가 전체 화면으로 보여주고, 학생은 글만 쓴다. 범주(정치·경제·사회문화)는 보여주지 않는다. */
+/** S0 사전 글쓰기: 영상은 교사가 전체 화면으로 보여주고, 학생은 글만 쓴다. 범주(정치, 경제, 사회문화)는 보여주지 않는다. */
 export default function Lesson1() {
   const { data: me } = useMe();
   const [writing, setWriting] = useState<Writing | null | undefined>(undefined);

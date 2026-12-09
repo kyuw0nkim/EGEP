@@ -11,7 +11,7 @@ import { useMe } from "@/lib/useMe";
 import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
-const BADGE = "4차시 · 공동 탐구";
+const BADGE = "4차시 공동 탐구";
 
 interface L4View {
   pairId: string;
@@ -143,8 +143,8 @@ export default function Lesson4() {
       <div className="s-between" style={{ marginTop: 10 }}>
         <SaveState status={autosave.status} onRetry={autosave.retry} />
         <span className="s-muted">
-          {view.pairId}조 · {view.members.join(", ")}
-          {view.aiMode === "mock" ? " · 시연 응답 모드" : ""}
+          {view.pairId}조 {view.members.join(", ")}
+          {view.aiMode === "mock" ? " 시연 응답 모드" : ""}
         </span>
       </div>
       {error && <p className="s-error" role="alert">{error}</p>}
@@ -189,7 +189,7 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
   const l3 = view.l3;
   return (
     <>
-      <p className="s-kicker">STEP 01 · 탐구 이어가기</p>
+      <p className="s-kicker">STEP 01 탐구 이어가기</p>
       <h1 className="s-title">전쟁의 원인들은 서로 어떻게 연결되어 있을까?</h1>
       <p className="s-lead">지난 시간에 전문가들과 나눈 이야기를 다시 살펴보고, 두 사람이 함께 탐구를 이어가 보세요.</p>
 
@@ -260,7 +260,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
 
   return (
     <>
-      <p className="s-kicker">STEP 02 · 서로 다른 관점 비교하기</p>
+      <p className="s-kicker">STEP 02 서로 다른 관점 비교하기</p>
       <h1 className="s-title">전문가들은 왜 다르게 설명할까?</h1>
       <p className="s-lead">각 전문가의 설명이 무엇을 강조하고, 어떤 부분을 충분히 설명하지 못하는지 이야기해 보세요.</p>
 
@@ -316,7 +316,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
         <div className="s-between" style={{ marginBottom: 10 }}>
           <div>
             <strong>
-              <ExpertIcon id={expert} /> {EXPERTS[expert].name} · {EXPERTS[expert].title}
+              <ExpertIcon id={expert} /> {EXPERTS[expert].name} {EXPERTS[expert].title}
             </strong>
             <div className="s-muted">{EXPERTS[expert].focus}</div>
           </div>
@@ -326,7 +326,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
           {messages.length === 0 && <p className="s-muted">아직 대화가 없습니다. 두 사람이 상의한 질문을 보내 보세요.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? `${m.author} · 우리 질문` : `${EXPERTS[m.expert].name} 전문가`}</div>
+              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${EXPERTS[m.expert].name} 전문가`}</div>
               {m.text}
             </div>
           ))}
@@ -447,7 +447,7 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
 
   return (
     <>
-      <p className="s-kicker">STEP 03 · 복합 인과관계 구성하기</p>
+      <p className="s-kicker">STEP 03 복합 인과관계 구성하기</p>
       <h1 className="s-title">전쟁의 원인들은 어떻게 연결되었을까?</h1>
       <p className="s-lead">두 사람이 토론하여 원인 사이의 관계를 선택하고, 연결 이유를 설명해 보세요.</p>
 
@@ -550,7 +550,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
 
   return (
     <>
-      <p className="s-kicker">STEP 04 · 공동 설명문 작성</p>
+      <p className="s-kicker">STEP 04 공동 설명문 작성</p>
       <h1 className="s-title">우리의 역사적 설명을 완성해 보세요.</h1>
 
       <div className="s-box">
@@ -602,7 +602,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
                 <div key={id} className="s-box">
                   <div className="s-between">
                     <strong>
-                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} · {EXPERTS[id].label} 전문가
+                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} {EXPERTS[id].label} 전문가
                       <span className="s-muted"> ({i === 0 ? "3위" : "2위"} 관점)</span>
                     </strong>
                     {r ? <span className="s-chip ok">검토 받음</span> : <span className="s-chip">대기</span>}
@@ -685,7 +685,7 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted, goStep }: StepP
 
   return (
     <>
-      <p className="s-kicker">STEP 05 · Wrap-up</p>
+      <p className="s-kicker">STEP 05 Wrap-up</p>
       <h1 className="s-title">우리의 생각은 어떻게 달라졌을까?</h1>
 
       <div className="s-two">
