@@ -325,7 +325,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAut
                   <ExpertIcon id={id} />
                 </div>
                 <div className="name">{EXPERTS[id].label}</div>
-                <div className="sub">{EXPERTS[id].name}</div>
+                <div className="sub">{EXPERTS[id].name} {EXPERTS[id].honorific}</div>
                 <div className="sub">
                   질문 {used}/{view.maxTurns}
                 </div>
@@ -345,17 +345,17 @@ function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAut
           </div>
           <span className="s-chip">AI 전문가</span>
         </div>
-        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${EXPERTS[expert].name} 전문가와 나눈 대화`} tabIndex={0}>
+        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${EXPERTS[expert].name} ${EXPERTS[expert].honorific}와 나눈 대화`} tabIndex={0}>
           {messages.length === 0 && <p className="s-muted">아직 대화가 없습니다. 두 사람이 상의한 질문을 보내 보세요.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${EXPERTS[m.expert].name} 전문가`}</div>
+              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${EXPERTS[m.expert].name} ${EXPERTS[m.expert].honorific}`}</div>
               {m.text}
             </div>
           ))}
           {preview?.action === "chat" && preview.expert === expert ? (
             <div className="s-msg expert">
-              <div className="who">{EXPERTS[expert].name} · 작성 중</div>
+              <div className="who">{EXPERTS[expert].name} {EXPERTS[expert].honorific} · 작성 중</div>
               {preview.text}
             </div>
           ) : busy && (
@@ -630,7 +630,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, preview, author, setAutho
                 <div key={id} className="s-box">
                   <div className="s-between">
                     <strong>
-                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} {EXPERTS[id].label} 전문가
+                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} {EXPERTS[id].title}
                       <span className="s-muted"> ({i === 0 ? "3위" : "2위"} 관점)</span>
                     </strong>
                     {r ? <span className="s-chip ok">검토 받음</span> : <span className="s-chip">대기</span>}
@@ -652,7 +652,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, preview, author, setAutho
                         disabled={busy || texts.draft.trim().length < 30}
                         onClick={() => act({ action: "review", expert: id, author })}
                       >
-                        {busy ? "검토 중…" : `${EXPERTS[id].name} 전문가에게 보여주기`}
+                        {busy ? "검토 중…" : `${EXPERTS[id].name} ${EXPERTS[id].honorific}에게 보여주기`}
                       </button>
                     </div>
                   )}

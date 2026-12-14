@@ -209,7 +209,7 @@ export async function POST(req: Request) {
         if (!isExpert(expert)) return jsonError("전문가를 골라 주세요.");
         if (!author) return jsonError("쓰는 학생을 골라 주세요.");
         if (!messages.some((m) => m.expert === expert && m.role === "student")) {
-          return jsonError(`${EXPERTS[expert].name} 연구자에게 먼저 질문해 보세요.`, 409);
+          return jsonError(`${EXPERTS[expert].name} ${EXPERTS[expert].honorific}에게 먼저 질문해 보세요.`, 409);
         }
         const value = str(body.value, 1000);
         await mutate((d) => {

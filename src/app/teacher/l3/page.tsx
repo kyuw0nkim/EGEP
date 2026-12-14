@@ -51,7 +51,7 @@ export default function TeacherL3() {
     <>
       <p className="t-kicker">LESSON 03 TEACHER VIEW</p>
       <h1 className="t-title">3차시 전문가 대화</h1>
-      <p className="t-lead">2인 조가 정치, 경제, 사회문화 세 연구자와 나눈 대화, 인용된 근거 카드, 학생이 열어 본 카드, 첫 생각과 한 줄 정리를 봅니다. 5초마다 새로 고칩니다.</p>
+      <p className="t-lead">2인 조가 정치, 경제, 사회문화 세 전문가와 나눈 대화, 인용된 근거 카드, 학생이 열어 본 카드, 첫 생각과 한 줄 정리를 봅니다. 5초마다 새로 고칩니다.</p>
 
       <div className="t-stats">
         <Stat label="시작한 조" value={`${started}/${state.pairs.length}`} sub={`제출 ${submitted}조`} />
