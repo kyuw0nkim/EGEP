@@ -240,7 +240,7 @@ function PairDetail({ pairId }: { pairId: string }) {
             reviews.map((r) => (
               <p key={r.id} style={{ marginBottom: 8 }}>
                 <strong>{EXPERTS[r.expert].label}</strong> {fmtTime(r.at)}
-                {r.mock ? " 시연" : ""}
+                {r.mock ? " 시연 응답" : r.model ? ` 실제 응답(${r.model})` : ""}
                 <br />
                 {r.text}
               </p>
@@ -254,7 +254,10 @@ function PairDetail({ pairId }: { pairId: string }) {
             {compareMsgs.map((m) => (
               <div key={m.id} className={`m ${m.role}`}>
                 <div className="who">
-                  {m.role === "student" ? `${m.author} → ${EXPERTS[m.expert].label}` : `${EXPERTS[m.expert].label} 전문가${m.mock ? " (시연)" : ""}`} {fmtTime(m.at)}
+                  {m.role === "student"
+                  ? `${m.author} → ${EXPERTS[m.expert].label}`
+                  : `${EXPERTS[m.expert].label} 전문가${m.mock ? " (시연 응답)" : m.model ? ` (실제 응답, ${m.model})` : ""}`}{" "}
+                {fmtTime(m.at)}
                 </div>
                 {m.text}
               </div>

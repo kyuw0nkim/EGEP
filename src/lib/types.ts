@@ -131,6 +131,8 @@ export interface ChatMessage {
   text: string;
   at: string;
   mock?: boolean;
+  /** 실제 AI 응답일 때 답한 모델 */
+  model?: string;
   /** 3차시: 답에 붙은 근거 카드 번호 (이 전문가의 카드로 확인된 것) */
   cards?: string[];
   /** 3차시: 카드 목록에 없거나 다른 전문가의 카드 번호 */
@@ -195,6 +197,22 @@ export interface LogEvent {
   data?: Record<string, unknown>;
 }
 
+/** 마지막 AI 호출 결과 (교사 화면에 보여 준다) */
+export interface AiStatus {
+  at: string;
+  ok: boolean;
+  /** claude, gemini, mock */
+  mode: string;
+  model?: string;
+  /** 어디서 부른 것인지: l3, l4, test */
+  where: string;
+  ms?: number;
+  /** 실패했을 때 */
+  kind?: string;
+  message?: string;
+  detail?: string;
+}
+
 export interface DB {
   version: 2;
   settings: Settings;
@@ -214,4 +232,5 @@ export interface DB {
   l5Arguments: Record<string, L5Argument>;
   reviews: Record<string, Review>;
   events: LogEvent[];
+  aiStatus?: AiStatus;
 }

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireTeacher } from "@/lib/api";
-import { aiMode } from "@/lib/ai";
+import { aiInfo, aiMode } from "@/lib/ai";
 import { classSettings, countEvents, getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -40,5 +40,7 @@ export async function GET(req: Request) {
     reviews: pick(db.reviews, codes),
     eventCount: await countEvents(),
     aiMode: aiMode(),
+    aiInfo: aiInfo(),
+    aiStatus: db.aiStatus ?? null,
   });
 }

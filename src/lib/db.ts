@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
 import { createSeed } from "./seed";
-import { EXPERT_IDS, type ClassSettings, type DB, type L3Pair, type L4Pair, type LogEvent } from "./types";
+import { EXPERT_IDS, type AiStatus, type ClassSettings, type DB, type L3Pair, type L4Pair, type LogEvent } from "./types";
 
 /**
  * 저장소. 전체 데이터를 JSON 하나로 다룬다.
@@ -250,6 +250,12 @@ export function syncL3Legacy(l3: L3Pair, members: string[]) {
   l3.visited = EXPERT_IDS.filter((e) => (l3.messages ?? []).some((m) => m.expert === e && m.role === "student"));
   delete l3.manual;
   l3.updatedAt = now();
+}
+
+/** 마지막 AI 호출 결과를 남긴다. 실패는 이벤트 로그에도 쌓는다. */
+export function recordAi(db: DB, status: Omit<AiStatus, "at">, actor = "system") {
+  db.aiStatus = { at: now(), ...status };
+  if (!status.ok) logEvent(db, actor, "ai.error", { ...status });
 }
 
 export function findStudent(db: DB, code: string) {

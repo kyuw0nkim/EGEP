@@ -113,29 +113,43 @@ const REFUSAL_TEXT = "이 질문에는 답하기 어렵습니다. 제2차 세계
  */
 type System = string | { cached: string; rest: string };
 
-/** 모델 답. 모델이 답을 거절하면 null */
-async function callClaude(system: System, turns: Turn[]): Promise<string | null> {
-  const response = await getAnthropic().beta.messages.create({
-    model: CLAUDE_MODEL(),
-    max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low" },
-    system:
-      typeof system === "string"
-        ? system
-        : [
-            { type: "text", text: system.cached, cache_control: { type: "ephemeral" } },
-            { type: "text", text: system.rest },
-          ],
-    messages: turns.map((t) => ({ role: t.role, content: t.content })),
-  });
-  if (response.stop_reason === "refusal") return null;
+/** 모델 한 번 호출 결과. 모델이 답을 거절하면 text가 null */
+interface ModelResult {
+  text: string | null;
+  /** 실제로 답한 모델 */
+  model: string;
+}
+
+/** 한 번 호출에 기다리는 최대 시간. Vercel 함수 제한(60초) 안에서 다시 시도할 여유를 남긴다. */
+const ATTEMPT_TIMEOUT_MS = 40_000;
+
+async function callClaude(system: System, turns: Turn[]): Promise<ModelResult> {
+  const response = await getAnthropic().beta.messages.create(
+    {
+      model: CLAUDE_MODEL(),
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: { effort: "low" },
+      system:
+        typeof system === "string"
+          ? system
+          : [
+              { type: "text", text: system.cached, cache_control: { type: "ephemeral" } },
+              { type: "text", text: system.rest },
+            ],
+      messages: turns.map((t) => ({ role: t.role, content: t.content })),
+    },
+    // 다시 시도는 아래 withRetry가 맡는다.
+    { timeout: ATTEMPT_TIMEOUT_MS, maxRetries: 0 },
+  );
+  const model = response.model || CLAUDE_MODEL();
+  if (response.stop_reason === "refusal") return { text: null, model };
   const text = response.content
     .map((b) => (b.type === "text" ? b.text : ""))
     .join("")
     .trim();
-  return text || null;
+  return { text: text || null, model };
 }
 
 const GEMINI_BLOCKED = new Set<string>([
@@ -146,25 +160,184 @@ const GEMINI_BLOCKED = new Set<string>([
   FinishReason.SPII,
 ]);
 
-async function callGemini(system: System, turns: Turn[]): Promise<string | null> {
+/** GEMINI_MODEL을 따로 정하지 않았을 때, 기본 별칭을 찾지 못하면 대신 쓰는 모델 */
+const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+
+async function callGeminiModel(model: string, system: System, turns: Turn[]): Promise<ModelResult> {
   const response = await getGemini().models.generateContent({
-    model: GEMINI_MODEL(),
+    model,
     contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.content }] })),
     config: {
       // Gemini는 앞부분이 같으면 알아서 캐시한다.
       systemInstruction: typeof system === "string" ? system : `${system.cached}\n\n${system.rest}`,
       // 생각(thinking) 토큰도 이 한도에 포함되는 모델이 있어 넉넉히 둔다. 답 길이는 프롬프트로 제한한다.
       maxOutputTokens: 8000,
+      abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
     },
   });
-  if (response.promptFeedback?.blockReason) return null;
+  const used = response.modelVersion || model;
+  if (response.promptFeedback?.blockReason) return { text: null, model: used };
   const finish = response.candidates?.[0]?.finishReason;
-  if (finish && GEMINI_BLOCKED.has(finish)) return null;
-  return response.text?.trim() || null;
+  if (finish && GEMINI_BLOCKED.has(finish)) return { text: null, model: used };
+  return { text: response.text?.trim() || null, model: used };
 }
 
-function callModel(system: System, turns: Turn[]): Promise<string | null> {
-  return aiMode() === "gemini" ? callGemini(system, turns) : callClaude(system, turns);
+async function callGemini(system: System, turns: Turn[]): Promise<ModelResult> {
+  try {
+    return await callGeminiModel(GEMINI_MODEL(), system, turns);
+  } catch (err) {
+    // 기본 별칭을 쓰는데 모델을 찾지 못하면, 널리 쓰는 모델로 한 번 더 해 본다.
+    if (!process.env.GEMINI_MODEL?.trim() && explainAiError(err).kind === "model") {
+      return callGeminiModel(GEMINI_FALLBACK_MODEL, system, turns);
+    }
+    throw err;
+  }
+}
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/** 사용량 한도, 서버 혼잡, 연결 끊김처럼 잠시 뒤 나아질 수 있는 오류만 두 번까지 다시 시도한다. */
+async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  const waits = [1500, 4000];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (err) {
+      const { retryable } = explainAiError(err);
+      const wait = waits[attempt];
+      // 함수 제한 시간 안에 한 번 더 기다릴 여유가 있을 때만 다시 시도한다.
+      if (!retryable || wait === undefined || Date.now() - started + wait > 15_000) throw err;
+      await sleep(wait);
+    }
+  }
+}
+
+function callModel(system: System, turns: Turn[]): Promise<ModelResult> {
+  return withRetry(() => (aiMode() === "gemini" ? callGemini(system, turns) : callClaude(system, turns)));
+}
+
+// ───────────────────────── AI 상태와 오류 설명 ─────────────────────────
+
+/** 지금 어떤 응답을 쓰는지 (교사 화면 표시용) */
+export interface AiInfo {
+  mode: AiMode;
+  /** 실제 응답일 때: Gemini, Claude */
+  provider?: string;
+  /** 설정된 모델 이름 */
+  model?: string;
+  /** 이 모드가 된 이유, 또는 설정 문제 */
+  reason: string;
+  /** 설정만 봐도 실패할 것이 분명한 문제 */
+  problem?: string;
+}
+
+export function aiInfo(): AiInfo {
+  const forced = process.env.AI_MODE?.trim().toLowerCase();
+  const mode = aiMode();
+  if (mode === "mock") {
+    return {
+      mode,
+      reason: forced === "mock" ? "AI_MODE가 mock으로 정해져 있어 미리 쓴 시연 응답을 보여 줍니다." : "API 키가 없어 미리 쓴 시연 응답을 보여 줍니다.",
+    };
+  }
+  if (mode === "gemini") {
+    return {
+      mode,
+      provider: "Gemini",
+      model: GEMINI_MODEL(),
+      reason: forced === "gemini" ? "AI_MODE=gemini" : "GEMINI_API_KEY가 있어 Gemini를 씁니다.",
+      ...(geminiKey() ? {} : { problem: "AI_MODE는 gemini인데 GEMINI_API_KEY가 없습니다." }),
+    };
+  }
+  const hasKey = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+  return {
+    mode,
+    provider: "Claude",
+    model: CLAUDE_MODEL(),
+    reason:
+      forced === "claude"
+        ? "AI_MODE=claude"
+        : geminiKey()
+          ? "ANTHROPIC_API_KEY와 GEMINI_API_KEY가 모두 있어 Claude를 먼저 씁니다. Gemini를 쓰려면 AI_MODE=gemini로 정하세요."
+          : "ANTHROPIC_API_KEY가 있어 Claude를 씁니다.",
+    ...(hasKey ? {} : { problem: "AI_MODE는 claude인데 ANTHROPIC_API_KEY가 없습니다." }),
+  };
+}
+
+export type AiErrorKind = "no-key" | "auth" | "model" | "quota" | "busy" | "timeout" | "network" | "request" | "unknown";
+
+export interface AiErrorInfo {
+  kind: AiErrorKind;
+  retryable: boolean;
+  /** 교사에게 보여 줄 설명과 고칠 방법 */
+  teacher: string;
+  /** 학생에게 보여 줄 짧은 안내 */
+  student: string;
+  /** 제공자가 준 원래 오류 (앞부분) */
+  detail: string;
+}
+
+const STUDENT_WAIT = "전문가 응답을 받지 못했습니다. 잠시 기다렸다가 다시 보내 주세요.";
+const STUDENT_TELL = "전문가와 연결되지 않습니다. 선생님께 알려 주세요.";
+
+/** 제공자 오류를 종류별로 나누고, 교사가 고칠 수 있게 설명한다. */
+export function explainAiError(err: unknown): AiErrorInfo {
+  const e = err as { status?: number; name?: string; message?: string; code?: string; cause?: { code?: string } };
+  const status = typeof e?.status === "number" ? e.status : undefined;
+  const raw = String(e?.message ?? err ?? "");
+  const detail = `${status ? `HTTP ${status} ` : ""}${raw}`.replace(/\s+/g, " ").slice(0, 400);
+  const has = (...words: string[]) => words.some((w) => raw.toLowerCase().includes(w.toLowerCase()));
+  const info = (kind: AiErrorKind, retryable: boolean, teacher: string, student = retryable ? STUDENT_WAIT : STUDENT_TELL): AiErrorInfo => ({
+    kind,
+    retryable,
+    teacher,
+    student,
+    detail,
+  });
+
+  if (has("설정되지 않았", "Could not resolve authentication", "API key must be")) {
+    return info("no-key", false, "API 키가 없습니다. Vercel 환경변수에 키를 넣고 다시 배포하세요.");
+  }
+  if (status === 401 || status === 403 || has("API_KEY_INVALID", "API key not valid", "PERMISSION_DENIED", "authentication_error", "invalid x-api-key")) {
+    return info("auth", false, "API 키가 맞지 않거나 이 모델을 쓸 권한이 없습니다. Vercel 환경변수의 키를 다시 복사해 넣고 다시 배포하세요.");
+  }
+  if (status === 404 || has("NOT_FOUND", "is not found", "not_found_error", "model not found", "is not supported for generateContent")) {
+    return info("model", false, "모델 이름을 찾을 수 없습니다. GEMINI_MODEL(또는 CLAUDE_MODEL) 환경변수를 지우거나 쓸 수 있는 모델 이름으로 고치세요.");
+  }
+  if (status === 429 || has("RESOURCE_EXHAUSTED", "rate_limit", "quota", "Too Many Requests")) {
+    return info(
+      "quota",
+      true,
+      "AI 사용량 한도를 넘었습니다. Gemini 무료 등급은 1분에 보낼 수 있는 요청과 글자 수가 적어서, 여러 조가 함께 쓰면 금방 막힙니다. 잠시 기다리거나, Google AI Studio에서 결제(유료 등급)를 연결한 키를 쓰세요.",
+    );
+  }
+  if ((status !== undefined && status >= 500) || has("UNAVAILABLE", "overloaded", "INTERNAL")) {
+    return info("busy", true, "AI 서버가 바쁘거나 잠시 문제가 있습니다. 조금 뒤 다시 시도하면 대개 됩니다.");
+  }
+  if (e?.name === "AbortError" || e?.name === "TimeoutError" || has("timed out", "timeout", "aborted", "DEADLINE_EXCEEDED")) {
+    return info("timeout", true, "AI 응답이 너무 오래 걸려 기다리다 멈췄습니다. 다시 시도해 보세요. 계속되면 더 빠른 모델(GEMINI_MODEL)을 쓰세요.");
+  }
+  const code = e?.code ?? e?.cause?.code;
+  if (has("fetch failed", "ECONN", "ENOTFOUND", "socket", "network") || (code && /^E[A-Z]+/.test(code))) {
+    return info("network", true, "AI 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 보세요.");
+  }
+  if (status === 400 || has("INVALID_ARGUMENT", "invalid_request_error")) {
+    return info("request", false, "AI 서버가 요청을 받아 주지 않았습니다. 아래 원래 오류를 개발자에게 전해 주세요.");
+  }
+  return info("unknown", false, "알 수 없는 오류입니다. 아래 원래 오류를 개발자에게 전해 주세요.");
+}
+
+/** 교사 화면의 'AI 연결 시험': 아주 짧은 요청 하나를 보낸다. */
+export async function testAi(): Promise<{ ok: true; text: string; model: string; ms: number } | { ok: false; error: AiErrorInfo; ms: number }> {
+  const started = Date.now();
+  if (aiMode() === "mock") return { ok: true, text: "(시연 응답 모드라 AI를 부르지 않았습니다)", model: "시연", ms: 0 };
+  try {
+    const r = await callModel("짧게 답하세요.", [{ role: "user", content: "'연결 확인'이라고만 답하세요." }]);
+    return { ok: true, text: r.text ?? "(답 없음)", model: r.model, ms: Date.now() - started };
+  } catch (err) {
+    return { ok: false, error: explainAiError(err), ms: Date.now() - started };
+  }
 }
 
 /** 저장된 대화를 모델에 보낼 형식으로 바꾸고 새 질문을 붙인다. 학생 말에는 입력한 학번을 붙인다. */
@@ -186,26 +359,33 @@ function buildTurns(history: ChatMessage[], question: string, author: string): T
   return turns;
 }
 
+export interface ExpertReply {
+  text: string;
+  mock: boolean;
+  /** 실제 응답일 때 답한 모델 */
+  model?: string;
+}
+
 /** 관점 비교 대화: 해당 전문가와의 이전 대화 + 새 질문 */
 export async function expertChatReply(
   ctx: ExpertContext,
   history: ChatMessage[],
   question: string,
   author: string,
-): Promise<{ text: string; mock: boolean }> {
+): Promise<ExpertReply> {
   if (aiMode() === "mock") return { text: mockChat(ctx.expert, question), mock: true };
-  const text = await callModel(systemPrompt(ctx, "compare"), buildTurns(history, question, author));
-  return { text: text ?? REFUSAL_TEXT, mock: false };
+  const r = await callModel(systemPrompt(ctx, "compare"), buildTurns(history, question, author));
+  return { text: r.text ?? REFUSAL_TEXT, mock: false, model: r.model };
 }
 
 /** 공동 글쓰기: 설명문 초안 검토 */
-export async function expertDraftReview(ctx: ExpertContext, draft: string): Promise<{ text: string; mock: boolean }> {
+export async function expertDraftReview(ctx: ExpertContext, draft: string): Promise<ExpertReply> {
   if (aiMode() === "mock") return { text: mockReview(ctx.expert), mock: true };
   const turns: Turn[] = [
     { role: "user", content: `우리 짝이 쓴 설명문 초안입니다. 전문가의 관점에서 검토해 주세요.\n\n"""\n${draft}\n"""` },
   ];
-  const text = await callModel(systemPrompt(ctx, "review"), turns);
-  return { text: text ?? REFUSAL_TEXT, mock: false };
+  const r = await callModel(systemPrompt(ctx, "review"), turns);
+  return { text: r.text ?? REFUSAL_TEXT, mock: false, model: r.model };
 }
 
 function mockChat(expert: ExpertId, question: string): string {
@@ -311,9 +491,7 @@ function l3SystemRest(ctx: L3Context): string {
 ${lines.length ? lines.map((f) => `[${f.code}] ${f.text.trim()}`).join("\n") : "(아직 쓰지 않음)"}`;
 }
 
-export interface L3Reply {
-  text: string;
-  mock: boolean;
+export interface L3Reply extends ExpertReply {
   refused: boolean;
 }
 
@@ -323,8 +501,10 @@ export async function expertL3Reply(ctx: L3Context, history: ChatMessage[], ques
     const asked = history.filter((m) => m.role === "student").length;
     return { text: mockL3(ctx.expert, asked), mock: true, refused: false };
   }
-  const text = await callModel({ cached: l3SystemCached(ctx.expert), rest: l3SystemRest(ctx) }, buildTurns(history, question, author));
-  return text === null ? { text: L3_GUIDE.refusal, mock: false, refused: true } : { text, mock: false, refused: false };
+  const r = await callModel({ cached: l3SystemCached(ctx.expert), rest: l3SystemRest(ctx) }, buildTurns(history, question, author));
+  return r.text === null
+    ? { text: L3_GUIDE.refusal, mock: false, refused: true, model: r.model }
+    : { text: r.text, mock: false, refused: false, model: r.model };
 }
 
 /** 시연 응답: 실제 카드 번호를 붙여 화면의 카드 펼치기와 기록을 시험할 수 있게 한다. */

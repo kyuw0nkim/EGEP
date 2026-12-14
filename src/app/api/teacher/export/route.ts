@@ -123,6 +123,7 @@ export async function GET(req: Request) {
         "시각",
         "메시지 id",
         "시연 응답",
+        "모델",
       ]);
       for (const p of db.pairs) {
         const l3 = db.l3[p.id];
@@ -148,6 +149,7 @@ export async function GET(req: Request) {
             m.at,
             m.id,
             m.mock ? 1 : 0,
+            m.model,
           ]);
         }
       }
@@ -214,7 +216,7 @@ export async function GET(req: Request) {
       break;
     }
     case "l4-messages": {
-      rows.push(["반", "조", "단계", "전문가", "발화자", "입력 학생", "내용", "시각", "시연 응답"]);
+      rows.push(["반", "조", "단계", "전문가", "발화자", "입력 학생", "내용", "시각", "시연 응답", "모델"]);
       for (const p of db.pairs) {
         for (const m of db.l4[p.id]?.messages ?? []) {
           rows.push([
@@ -227,6 +229,7 @@ export async function GET(req: Request) {
             m.text,
             m.at,
             m.mock ? 1 : 0,
+            m.model,
           ]);
         }
       }

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
-import { aiMode, expertL3Reply, type L3Reply } from "@/lib/ai";
+import { aiMode, expertL3Reply, explainAiError, type L3Reply } from "@/lib/ai";
 import { cardInfo, getCard, parseCitations, type CardInfo } from "@/lib/cards";
 import { EXPERTS } from "@/lib/constants";
-import { getDb, getL3, logEvent, mutate, newId, now, pairMembers, syncL3Legacy } from "@/lib/db";
+import { getDb, getL3, logEvent, mutate, newId, now, pairMembers, recordAi, syncL3Legacy } from "@/lib/db";
 import { l3Participants, l3Ready } from "@/lib/logic";
 import { EXPERT_IDS, type ChatMessage, type DB, type ExpertId, type L3Pair } from "@/lib/types";
 
@@ -143,8 +143,12 @@ export async function POST(req: Request) {
         reply = await expertL3Reply({ expert, firstThoughts }, history, text, author);
       } catch (err) {
         console.error("l3 expert chat failed", err);
-        await mutate((d) => logEvent(d, author, "l3.chat.error", { pair: pairId, expert, text, error: String((err as Error)?.message ?? err).slice(0, 300) }));
-        return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+        const why = explainAiError(err);
+        await mutate((d) => {
+          logEvent(d, author, "l3.chat.error", { pair: pairId, expert, text, kind: why.kind, error: why.detail });
+          recordAi(d, { ok: false, mode: aiMode(), where: "l3", ms: Date.now() - started, kind: why.kind, message: why.teacher, detail: why.detail }, author);
+        }).catch(() => {});
+        return jsonError(why.student, 502);
       }
       const { cards, unknown } = reply.refused ? { cards: [], unknown: [] } : parseCitations(reply.text, expert);
       const studentMsg: ChatMessage = { id: newId("m-"), mode: "l3-chat", expert, role: "student", author, text, at: askedAt };
@@ -159,6 +163,7 @@ export async function POST(req: Request) {
         ...(unknown.length ? { unknownCards: unknown } : {}),
         ...(reply.refused ? { refused: true } : {}),
         ...(reply.mock ? { mock: true } : {}),
+        ...(reply.model ? { model: reply.model } : {}),
       };
       await mutate((d) => {
         const l3 = getL3(d, pairId);
@@ -175,9 +180,11 @@ export async function POST(req: Request) {
           noEvidence: !reply.refused && cards.length === 0,
           refused: reply.refused,
           mock: reply.mock,
+          model: reply.model,
           ms: Date.now() - started,
           device: s.code,
         });
+        recordAi(d, { ok: true, mode: aiMode(), model: reply.model, where: "l3", ms: Date.now() - started });
       });
       break;
     }

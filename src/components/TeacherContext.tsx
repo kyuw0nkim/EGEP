@@ -3,15 +3,18 @@
 import { createContext, useCallback, useContext } from "react";
 import { useConfirm, useToast } from "@/components/Feedback";
 import { teacherUpdate } from "@/lib/teacherApi";
-import type { ClassRoom, ClassSettings, DB, LessonNo, Settings } from "@/lib/types";
+import type { AiInfo } from "@/lib/ai";
+import type { AiStatus, ClassRoom, ClassSettings, DB, LessonNo, Settings } from "@/lib/types";
 
 /** 교사 화면은 한 번에 한 반을 본다. 학생, 조, 기록은 고른 반의 것만 들어 있다. */
-export type TeacherState = Omit<DB, "events" | "settings" | "classes" | "classSettings" | "version"> & {
+export type TeacherState = Omit<DB, "events" | "settings" | "classes" | "classSettings" | "version" | "aiStatus"> & {
   cls: string;
   classes: (ClassRoom & { activeLesson: LessonNo; students: number })[];
   settings: Settings & ClassSettings;
   eventCount: number;
   aiMode: "claude" | "gemini" | "mock";
+  aiInfo: AiInfo;
+  aiStatus: AiStatus | null;
 };
 
 export const TeacherCtx = createContext<{ state: TeacherState; reload: () => Promise<void> } | null>(null);

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
-import { aiMode, expertChatReply, expertDraftReview } from "@/lib/ai";
+import { aiMode, expertChatReply, expertDraftReview, explainAiError, type ExpertReply } from "@/lib/ai";
 import { nextReviewer } from "@/lib/logic";
-import { classSettings, getDb, getL4, logEvent, mutate, newId, now, pairMembers } from "@/lib/db";
+import { classSettings, getDb, getL4, logEvent, mutate, newId, now, pairMembers, recordAi } from "@/lib/db";
 import { EXPERT_IDS, type ChatMessage, type ExpertId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +32,16 @@ export async function GET() {
 }
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
+
+/** AI 호출 실패: 이유를 기록하고 학생에게 짧은 안내를 돌려준다. */
+async function aiFailed(err: unknown, actor: string, pairId: string, started: number) {
+  const why = explainAiError(err);
+  await mutate((d) =>
+    recordAi(d, { ok: false, mode: aiMode(), where: "l4", ms: Date.now() - started, kind: why.kind, message: why.teacher, detail: why.detail }, actor),
+  ).catch(() => {});
+  console.error(`l4 ai failed: pair ${pairId}, ${why.kind}`);
+  return jsonError(why.student, 502);
+}
 
 export async function POST(req: Request) {
   const s = await requireStudent();
@@ -123,7 +133,8 @@ export async function POST(req: Request) {
       if (turns >= db.settings.l4MaxTurns) return jsonError(`이 전문가와는 최대 ${db.settings.l4MaxTurns}번까지 질문할 수 있습니다.`, 409);
 
       const studentMsg: ChatMessage = { id: newId("m-"), mode: "l4-compare", expert, role: "student", author, text, at: now() };
-      let reply: { text: string; mock: boolean };
+      let reply: ExpertReply;
+      const started = Date.now();
       try {
         reply = await expertChatReply(
           { expert, l3: db.l3[pairId], question: current.question, sources: db.sources },
@@ -133,7 +144,7 @@ export async function POST(req: Request) {
         );
       } catch (err) {
         console.error("expert chat failed", err);
-        return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+        return aiFailed(err, author, pairId, started);
       }
       await mutate((d) => {
         const l4 = getL4(d, pairId);
@@ -145,9 +156,11 @@ export async function POST(req: Request) {
           text: reply.text,
           at: now(),
           ...(reply.mock ? { mock: true } : {}),
+          ...(reply.model ? { model: reply.model } : {}),
         });
         l4.updatedAt = now();
         logEvent(d, author, "l4.chat", { expert, pair: pairId });
+        recordAi(d, { ok: true, mode: aiMode(), model: reply.model, where: "l4", ms: Date.now() - started });
       });
       break;
     }
@@ -160,12 +173,13 @@ export async function POST(req: Request) {
       const draft = current.draft.trim();
       if (draft.length < 30) return jsonError("초안을 30자 이상 쓴 뒤에 보여 주세요.");
       const author = members.includes(str(body.author, 20)) ? str(body.author, 20) : undefined;
-      let reply: { text: string; mock: boolean };
+      let reply: ExpertReply;
+      const started = Date.now();
       try {
         reply = await expertDraftReview({ expert, l3: db.l3[pairId], question: current.question, sources: db.sources }, draft);
       } catch (err) {
         console.error("draft review failed", err);
-        return jsonError("전문가 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.", 502);
+        return aiFailed(err, author ?? actor, pairId, started);
       }
       await mutate((d) => {
         const l4 = getL4(d, pairId);
@@ -173,10 +187,20 @@ export async function POST(req: Request) {
         l4.draftVersions.push({ text: draft, at, reason: "review", reviewer: expert });
         l4.messages.push(
           { id: newId("m-"), mode: "l4-review", expert, role: "student", ...(author ? { author } : {}), text: draft, at },
-          { id: newId("m-"), mode: "l4-review", expert, role: "expert", text: reply.text, at: now(), ...(reply.mock ? { mock: true } : {}) },
+          {
+            id: newId("m-"),
+            mode: "l4-review",
+            expert,
+            role: "expert",
+            text: reply.text,
+            at: now(),
+            ...(reply.mock ? { mock: true } : {}),
+            ...(reply.model ? { model: reply.model } : {}),
+          },
         );
         l4.updatedAt = now();
         logEvent(d, actor, "l4.review", { expert });
+        recordAi(d, { ok: true, mode: aiMode(), model: reply.model, where: "l4", ms: Date.now() - started });
       });
       break;
     }

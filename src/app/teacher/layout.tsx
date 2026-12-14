@@ -108,11 +108,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               {data.classes.find((c) => c.id === data.cls)?.name} / <strong>{current}</strong>
             </span>
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              {data.aiMode === "mock" ? (
-                <span className="chip orange">AI 시연 응답 모드</span>
-              ) : (
-                <span className="chip">AI: {data.aiMode === "gemini" ? "Gemini" : "Claude"}</span>
-              )}
+              <AiChips state={data} />
               <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
             </span>
           </header>
@@ -122,6 +118,41 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         </div>
       </div>
     </TeacherCtx.Provider>
+  );
+}
+
+/** 지금 시연 응답인지 실제 AI 응답인지, 마지막 AI 호출이 성공했는지 */
+function AiChips({ state }: { state: TeacherState }) {
+  const { aiInfo: info, aiStatus: last } = state;
+  const time = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  // 다른 모드에서 남은 기록(예: 시연 모드로 바꾸기 전 실패)은 보여 주지 않는다.
+  const lastHere = last && last.mode === info.mode ? last : null;
+  return (
+    <>
+      {info.mode === "mock" ? (
+        <Link href="/teacher#sec-ai" className="chip orange" title={info.reason}>
+          시연 응답 모드 (AI 안 씀)
+        </Link>
+      ) : (
+        <Link href="/teacher#sec-ai" className="chip green" title={`${info.reason} 모델: ${info.model}`}>
+          실제 AI 응답: {info.provider}
+        </Link>
+      )}
+      {info.problem && (
+        <Link href="/teacher#sec-ai" className="chip red">
+          AI 설정 문제
+        </Link>
+      )}
+      {lastHere && (
+        <Link
+          href="/teacher#sec-ai"
+          className={`chip ${lastHere.ok ? "gray" : "red"}`}
+          title={lastHere.ok ? `${lastHere.model ?? ""} ${lastHere.ms ?? ""}ms` : `${lastHere.message ?? ""} ${lastHere.detail ?? ""}`}
+        >
+          마지막 AI 응답 {lastHere.ok ? "성공" : "실패"} {time(lastHere.at)}
+        </Link>
+      )}
+    </>
   );
 }
 

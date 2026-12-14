@@ -232,7 +232,7 @@ function PairDetail({ l3, members }: { l3: L3Pair; members: string[] }) {
                   <div key={m.id} className={`m ${m.role}`}>
                     <div className="who">
                       {m.role === "student" ? m.author : m.greeting ? "고정 인사" : `${EXPERTS[m.expert].label} 전문가`} {fmtTime(m.at)}
-                      {m.mock ? " 시연" : ""}
+                      {m.role === "expert" && !m.greeting && (m.mock ? " 시연 응답" : m.model ? ` 실제 응답(${m.model})` : "")}
                     </div>
                     {m.text}
                     {m.role === "expert" && !m.greeting && (

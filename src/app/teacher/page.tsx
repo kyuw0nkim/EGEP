@@ -5,6 +5,8 @@ import { useTeacher } from "@/components/TeacherContext";
 import { useConfirm } from "@/components/Feedback";
 import { EXPERTS, LESSON_TITLES, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
+import { api, fmtTime } from "@/lib/client";
+import type { AiErrorInfo } from "@/lib/ai";
 import { EXPERT_IDS, type ExpertId, type LessonNo, type Source } from "@/lib/types";
 
 /** T0 수업 설정: 진행 차시, 명단, 사료, 요인, 문항, 사례 자료 */
@@ -38,6 +40,7 @@ export default function TeacherSetup() {
 
       <nav className="t-jump" aria-label="이 화면의 구역">
         <a href="#sec-lesson">진행 차시</a>
+        <a href="#sec-ai">AI 연결</a>
         <a href="#sec-roster">학급 명단</a>
         <a href="#sec-l3">3차시 기록</a>
         <a href="#sec-sources">사료</a>
@@ -74,6 +77,7 @@ export default function TeacherSetup() {
         </div>
       </section>
 
+      <AiConnection />
       <Roster key={state.students.map((s) => s.code + s.pair).join()} run={run} note={note} />
       <L3Records run={run} note={note} />
       <Sources run={run} note={note} />
@@ -167,6 +171,88 @@ function TurnsInput({ label, value, onSave, onInvalid }: { label: string; value:
         }}
       />
     </label>
+  );
+}
+
+type AiTest = { ok: true; text: string; model: string; ms: number } | { ok: false; error: AiErrorInfo; ms: number };
+
+const WHERE: Record<string, string> = { l3: "3차시 대화", l4: "4차시", test: "연결 시험" };
+
+/** 지금 시연 응답인지 실제 AI 응답인지, 마지막 호출 결과, 연결 시험 */
+function AiConnection() {
+  const { state, reload } = useTeacher();
+  const info = state.aiInfo;
+  const last = state.aiStatus && state.aiStatus.mode === info.mode ? state.aiStatus : null;
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<AiTest | null>(null);
+
+  async function test() {
+    setBusy(true);
+    setResult(null);
+    try {
+      const r = await api<{ test: AiTest }>("/api/teacher/update", { action: "aiTest" });
+      setResult(r.test);
+      await reload();
+    } catch (e) {
+      setResult({ ok: false, ms: 0, error: { kind: "unknown", retryable: false, teacher: (e as Error).message, student: "", detail: "" } });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="t-card t-section" id="sec-ai" aria-labelledby="h-ai">
+      <h2 id="h-ai" style={{ marginTop: 0 }}>AI 연결 (3, 4차시 전문가)</h2>
+      <p style={{ margin: "0 0 6px" }}>
+        {info.mode === "mock" ? (
+          <span className="chip orange">시연 응답 모드</span>
+        ) : (
+          <span className="chip green">실제 AI 응답</span>
+        )}{" "}
+        {info.mode === "mock" ? "학생에게 미리 쓴 시연 응답이 나갑니다. 답 앞에 [시연 응답]이 붙습니다." : `${info.provider}, 모델 ${info.model}`}
+      </p>
+      <p className="t-help" style={{ margin: "0 0 6px" }}>{info.reason}</p>
+      {info.problem && (
+        <div className="t-note t-warn" role="alert">
+          {info.problem}
+        </div>
+      )}
+      {last && (
+        <div className={`t-note${last.ok ? "" : " t-warn"}`}>
+          <strong>
+            마지막 AI 응답: {last.ok ? "성공" : "실패"}
+          </strong>{" "}
+          {fmtTime(last.at)}, {WHERE[last.where] ?? last.where}
+          {last.ms !== undefined && `, ${(last.ms / 1000).toFixed(1)}초`}
+          {last.model && `, ${last.model}`}
+          {!last.ok && (
+            <>
+              <br />
+              {last.message}
+              {last.detail && <div style={{ fontFamily: "monospace", fontSize: 12, marginTop: 4, wordBreak: "break-all" }}>원래 오류: {last.detail}</div>}
+            </>
+          )}
+        </div>
+      )}
+      <div className="t-toolbar">
+        <button className="t-btn" onClick={test} disabled={busy}>
+          {busy ? "시험하는 중…" : "AI 연결 시험"}
+        </button>
+        {result &&
+          (result.ok ? (
+            <span className="t-msg ok" role="status">
+              연결됨 ({result.model}, {(result.ms / 1000).toFixed(1)}초): {result.text}
+            </span>
+          ) : (
+            <span className="t-msg error" role="alert">
+              실패: {result.error.teacher}
+            </span>
+          ))}
+      </div>
+      <p className="t-help" style={{ marginBottom: 0 }}>
+        모드는 Vercel 환경변수로 정합니다. 키가 없거나 AI_MODE=mock이면 시연 응답, GEMINI_API_KEY나 ANTHROPIC_API_KEY가 있으면 실제 응답입니다. 환경변수를 바꾼 뒤에는 다시 배포해야 적용됩니다.
+      </p>
+    </section>
   );
 }
 

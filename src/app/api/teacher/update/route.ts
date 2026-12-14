@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireTeacher, str } from "@/lib/api";
-import { classSettings, getDb, logEvent, mutate, now, replaceDb } from "@/lib/db";
+import { aiMode, testAi } from "@/lib/ai";
+import { classSettings, getDb, logEvent, mutate, now, recordAi, replaceDb } from "@/lib/db";
 import { classRoster, createSeed, demoL3 } from "@/lib/seed";
 import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student } from "@/lib/types";
 
@@ -191,6 +192,22 @@ export async function POST(req: Request) {
         logEvent(db, "teacher", "reopen", { kind, id });
       });
       break;
+    }
+    case "aiTest": {
+      // 아주 짧은 요청을 하나 보내 AI 연결을 확인한다.
+      const r = await testAi();
+      if (aiMode() !== "mock") {
+        await mutate((db) =>
+          recordAi(
+            db,
+            r.ok
+              ? { ok: true, mode: aiMode(), model: r.model, where: "test", ms: r.ms }
+              : { ok: false, mode: aiMode(), where: "test", ms: r.ms, kind: r.error.kind, message: r.error.teacher, detail: r.error.detail },
+            "teacher",
+          ),
+        );
+      }
+      return NextResponse.json({ ok: true, test: r });
     }
     case "reset": {
       if (body.confirm !== "RESET") return jsonError("확인 문구가 맞지 않습니다.");
