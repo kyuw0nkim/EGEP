@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
-import { requireStudent } from "@/lib/api";
-import { classSettings, getDb, pairMembers } from "@/lib/db";
+import { lessonSession, jsonError } from "@/lib/auth";
+import { classSettings, pairMembers } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const s = await requireStudent();
-  if (s instanceof NextResponse) return s;
-  const db = await getDb();
+  const session = await lessonSession();
+  if (!session) return jsonError("학번으로 다시 입장해 주세요.",401);
+  const {db,student:s} = session;
   return NextResponse.json({
     code: s.code,
     cls: s.cls,

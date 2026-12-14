@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** JSON API 호출. 실패하면 서버가 준 한국어 메시지로 Error를 던진다. */
-export async function api<T = unknown>(path: string, body?: unknown): Promise<T> {
+export async function api<T = unknown>(path: string, body?: unknown, onText?: (value:string)=>void): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
       method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers: body === undefined ? undefined : { "content-type": "application/json", ...(onText ? {accept:"application/x-ndjson"} : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store",
     });
@@ -16,6 +16,31 @@ export async function api<T = unknown>(path: string, body?: unknown): Promise<T>
     const err = new Error("서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.") as Error & { status?: number };
     err.status = 0;
     throw err;
+  }
+  if (res.body && res.headers.get("content-type")?.includes("application/x-ndjson")) {
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    let text = "";
+    try {
+      while (true) {
+        const {value, done} = await reader.read();
+        if (done) throw new Error("답변 수신이 끊겼습니다. 대화 기록을 확인해 주세요.");
+        buffer += value;
+        const lines = buffer.split("\n");
+        buffer = lines.pop()!;
+        for (const line of lines) {
+          const frame = JSON.parse(line);
+          if (frame.error) throw new Error(frame.error);
+          if ("done" in frame) return frame.done as T;
+          if (frame.delta) {
+            text += frame.delta;
+            onText?.(text);
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

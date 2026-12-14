@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { findStudent, getDb } from "./db";
+import { findStudent, getDb, studentSession } from "./db";
 
 const STUDENT_COOKIE = "hl_student";
 const TEACHER_COOKIE = "hl_teacher";
@@ -47,11 +47,20 @@ export function clearCookies(res: NextResponse) {
 }
 
 /** 로그인한 학생 (명단에서 빠졌으면 null) */
-export async function currentStudent() {
+async function studentCode() {
   const jar = await cookies();
-  const code = verify(jar.get(STUDENT_COOKIE)?.value);
+  return verify(jar.get(STUDENT_COOKIE)?.value);
+}
+
+export async function lessonSession() {
+  const code = await studentCode();
+  return code ? studentSession(code) : null;
+}
+
+export async function currentStudent() {
+  const code = await studentCode();
   if (!code) return null;
-  return findStudent(await (await getDb()), code) ?? null;
+  return findStudent(await getDb(), code) ?? null;
 }
 
 export async function isTeacher() {

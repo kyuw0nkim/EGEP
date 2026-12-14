@@ -47,6 +47,7 @@ export default function Lesson4() {
   const [texts, setTexts] = useState<Record<TextField, string>>({ question: "", comparisonNote: "", draft: "", reflection: "" });
   const [author, setAuthor] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{expert:unknown; action:unknown; text:string} | null>(null);
   const [busy, setBusy] = useState(false);
   // 저장할 칸(field)은 값과 함께 저장소에 보관되므로, 칸을 옮겨도 다른 칸에 잘못 저장되지 않는다.
   const autosave = useAutosave(async (value, field) => {
@@ -71,17 +72,22 @@ export default function Lesson4() {
   const submitted = !!l4.submittedAt;
 
   async function act(body: Record<string, unknown>) {
+    if (busy) return false;
+    const stream = body.action === "chat" || body.action === "review"
+      ? (text:string) => setPreview({expert:body.expert,action:body.action,text})
+      : undefined;
     setBusy(true);
     setError("");
     try {
       await autosave.flush();
-      const v = await api<L4View>("/api/l4", body);
+      const v = await api<L4View>("/api/l4", body, stream);
       setView(v);
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      setPreview(null);
       setBusy(false);
     }
   }
@@ -107,7 +113,7 @@ export default function Lesson4() {
     submitted,
   ];
 
-  const common = { view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep };
+  const common = { view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep };
 
   return (
     <StudentShell badge={BADGE} code={me.code}>
@@ -159,6 +165,7 @@ interface StepProps {
   edit: (field: TextField, value: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
+  preview: {expert:unknown; action:unknown; text:string} | null;
   author: string;
   setAuthor: (c: string) => void;
   submitted: boolean;
@@ -250,7 +257,7 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
 }
 
 /* ② 관점 비교 */
-function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep }: StepProps) {
+function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep }: StepProps) {
   const [expert, setExpert] = useState<ExpertId>("politics");
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
@@ -260,7 +267,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
 
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [messages.length, expert]);
+  }, [messages.length, expert, preview]);
 
   async function send() {
     const ok = await act({ action: "chat", expert, text: input, author });
@@ -313,7 +320,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
           {EXPERT_IDS.map((id) => {
             const used = l4.messages.filter((m) => m.mode === "l4-compare" && m.expert === id && m.role === "student").length;
             return (
-              <button key={id} className={`s-expert${expert === id ? " selected" : ""}`} onClick={() => setExpert(id)} aria-pressed={expert === id}>
+              <button key={id} className={`s-expert${expert === id ? " selected" : ""}`} disabled={busy} onClick={() => setExpert(id)} aria-pressed={expert === id}>
                 <div>
                   <ExpertIcon id={id} />
                 </div>
@@ -346,7 +353,12 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
               {m.text}
             </div>
           ))}
-          {busy && (
+          {preview?.action === "chat" && preview.expert === expert ? (
+            <div className="s-msg expert">
+              <div className="who">{EXPERTS[expert].name} · 작성 중</div>
+              {preview.text}
+            </div>
+          ) : busy && (
             <div className="s-typing" role="status">
               <span className="sr-only">전문가가 답을 쓰는 중…</span>
               <i aria-hidden />
@@ -559,7 +571,7 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
 }
 
 /* ④ 공동 글쓰기 */
-function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep }: StepProps) {
+function StepWrite({ view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep }: StepProps) {
   const reviewer = nextReviewer(l4);
   const reviews = l4.messages.filter((m) => m.mode === "l4-review" && m.role === "expert");
   const order = l4.ranking.length === 3 ? [l4.ranking[2], l4.ranking[1]] : [];
@@ -628,6 +640,9 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
                       <div className="who">{fmtTime(r.at)}</div>
                       {r.text}
                     </div>
+                  )}
+                  {preview?.action === "review" && preview.expert === id && (
+                    <div className="s-msg expert" role="status">{preview.text}</div>
                   )}
                   {!r && reviewer === id && !submitted && (
                     <div className="s-between" style={{ marginTop: 10 }}>

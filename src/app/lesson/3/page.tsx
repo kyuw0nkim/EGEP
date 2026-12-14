@@ -37,6 +37,7 @@ export default function Lesson3() {
   const [texts, setTexts] = useState<Record<SaveKey, string>>({});
   const seeded = useRef(new Set<SaveKey>());
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{expert:unknown; action:unknown; text:string} | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
 
@@ -98,17 +99,22 @@ export default function Lesson3() {
   const chatStarted = (l3?.messages ?? []).some((m) => m.role === "student");
 
   async function act(body: Record<string, unknown>) {
+    if (busy) return false;
+    const stream = body.action === "chat" || body.action === "review"
+      ? (text:string) => setPreview({expert:body.expert,action:body.action,text})
+      : undefined;
     setBusy(true);
     busyRef.current = true;
     setError("");
     try {
       await autosave.flush();
-      absorb(await api<L3View>("/api/l3", body));
+      absorb(await api<L3View>("/api/l3", body, stream));
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      setPreview(null);
       setBusy(false);
       busyRef.current = false;
     }
@@ -143,7 +149,7 @@ export default function Lesson3() {
   const met = EXPERT_IDS.filter((e) => l3Asked(l3, e) > 0);
   const done = [hasFirst, met.length > 0, met.length === 3, l3 ? !l3Ready(l3, view.members) : false, submitted];
 
-  const common = { view, l3, texts, edit, act, busy, author, setAuthor, submitted, go, openExpert, expert, chatStarted };
+  const common = { view, l3, texts, edit, act, busy, preview, author, setAuthor, submitted, go, openExpert, expert, chatStarted };
 
   return (
     <StudentShell badge={BADGE} code={me.code}>
@@ -202,6 +208,7 @@ interface StepProps {
   edit: (key: SaveKey, value: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
+  preview: {expert:unknown; action:unknown; text:string} | null;
   author: string;
   setAuthor: (c: string) => void;
   submitted: boolean;
@@ -375,7 +382,7 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
 }
 
 /* ③ 전문가와 대화 */
-function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, expert }: StepProps & { expert: ExpertId }) {
+function StepChat({ view, l3, act, busy, preview, author, setAuthor, submitted, go, expert }: StepProps & { expert: ExpertId }) {
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
   const messages = (l3?.messages ?? []).filter((m) => m.expert === expert);
@@ -385,7 +392,7 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
 
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [messages.length, expert, busy]);
+  }, [messages.length, expert, busy, preview]);
 
   async function send() {
     const ok = await act({ action: "chat", expert, text: input, author });
@@ -415,7 +422,12 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
               {m.role === "expert" && <EvidenceCards msg={m} view={view} author={author} />}
             </div>
           ))}
-          {busy && (
+          {preview?.action === "chat" && preview.expert === expert ? (
+            <div className="s-msg expert">
+              <div className="who">{EXPERTS[expert].name} · 작성 중</div>
+              {preview.text}
+            </div>
+          ) : busy && (
             <div className="s-typing" role="status">
               <span className="sr-only">전문가가 답을 쓰는 중…</span>
               <i aria-hidden />

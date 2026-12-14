@@ -5,7 +5,7 @@ import { createSeed } from "./seed";
 import { EXPERT_IDS, type AiStatus, type ClassSettings, type DB, type L3Pair, type L4Pair, type LogEvent } from "./types";
 
 /**
- * 저장소. 전체 데이터를 JSON 하나로 다룬다.
+ * 저장소. Redis에서 3·4차시는 조별로 분리한다.
  *  - Upstash Redis 환경변수가 있으면 Redis에 저장한다 (Vercel 배포용).
  *    서버리스 인스턴스가 여러 개라서 매 요청마다 새로 읽고, 쓸 때는 버전을 비교해
  *    다른 학생의 저장을 덮어쓰지 않도록 충돌 시 다시 시도한다.
@@ -41,9 +41,7 @@ function withDefaults(parsed: DB): DB {
 function redis(): Redis | null {
   if (!REDIS_URL || !REDIS_TOKEN) {
     if (process.env.VERCEL) {
-      throw new Error(
-        "저장소가 설정되지 않았습니다. Vercel 프로젝트의 Storage 탭에서 Upstash Redis를 연결한 뒤 다시 배포해 주세요.",
-      );
+      throw new Error("저장소가 설정되지 않았습니다. Vercel 프로젝트의 Storage 탭에서 Upstash Redis를 연결한 뒤 다시 배포해 주세요.");
     }
     return null;
   }
@@ -53,40 +51,96 @@ function redis(): Redis | null {
   return g.__historyLabRedis;
 }
 
-const SEED_SCRIPT = `
-if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-redis.call('SET', KEYS[1], ARGV[1])
-redis.call('SET', KEYS[2], '1')
+// 한 해시의 조별 필드에 3·4차시를 보관한다. 기존 JSON은 최초 전환 시 보존한다.
+const STORE = "historylab:pairs:v1";
+const keys = [STORE, EVENTS_KEY, DATA_KEY, VER_KEY];
+const READ = `
+local meta = redis.call('HGET', KEYS[1], 'lesson')
+if not meta then return {} end
+if ARGV[1] == '' then return redis.call('HGETALL', KEYS[1]) end
+local id = redis.call('HGET', KEYS[1], 'student:' .. ARGV[1])
+local field = 'pair:' .. (id or '')
+return {'meta',meta,'epoch',redis.call('HGET',KEYS[1],'epoch'),field,redis.call('HGET',KEYS[1],field) or ''}`;
+
+// 전체 저장은 모든 쓰기와, 조 저장은 전체 변경 및 같은 조의 쓰기와만 충돌한다.
+const WRITE = `
+local key = KEYS[1]
+local mode = ARGV[1]
+local rev = redis.call('HGET', key, 'rev') or '0'
+if mode == 'init' then
+  if rev ~= '0' or (redis.call('GET',KEYS[4]) or '') ~= ARGV[2] then return 0 end
+elseif mode == 'full' and rev ~= ARGV[2] then return 0
+elseif mode == 'pair' then
+  if redis.call('HGET',key,'epoch') ~= ARGV[2] or
+     (redis.call('HGET',key,ARGV[4]) or '') ~= ARGV[3] then return 0 end
+end
+if mode ~= 'pair' then
+  local epoch = redis.call('HGET',key,'epoch')
+  if mode ~= 'full' or redis.call('HGET',key,'lesson') ~= ARGV[7] then
+    epoch = tostring(tonumber(rev)+1)
+  end
+  redis.call('DEL',key)
+  redis.call('HSET',key,'epoch',epoch)
+end
+if mode == 'reset' then redis.call('DEL',KEYS[2],KEYS[3],KEYS[4]) end
+local n = tonumber(ARGV[5])
+for i=6,5+n,2 do redis.call('HSET',key,ARGV[i],ARGV[i+1]) end
+redis.call('HSET',key,'rev',tostring(tonumber(rev)+1))
+for i=6+n,#ARGV do redis.call('RPUSH',KEYS[2],ARGV[i]) end
 return 1`;
 
-const CAS_SCRIPT = `
-local v = redis.call('GET', KEYS[2])
-if v ~= ARGV[1] then return 0 end
-redis.call('SET', KEYS[1], ARGV[2])
-redis.call('SET', KEYS[2], tostring(tonumber(v) + 1))
-return 1`;
+function pairData(db: DB, id: string) {
+  return JSON.stringify({ l3: db.l3[id], l4: db.l4[id] });
+}
 
-const REPLACE_SCRIPT = `
-redis.call('SET', KEYS[1], ARGV[1])
-redis.call('INCR', KEYS[2])
-redis.call('DEL', KEYS[3])
-return 1`;
+function fields(db: DB, pair?: string) {
+  const out: string[] = [];
+  if (pair) out.push("pair:" + pair, pairData(db, pair));
+  else {
+    const { aiStatus: _, ...base } = db;
+    // 첫 필드 값(ARGV[7])은 학생 화면에서 사용하는 공용 정보만 포함한다.
+    const { version, settings, students, classes, classSettings, pairs, sources, factors } = db;
+    out.push(
+      "lesson",
+      JSON.stringify({ version, settings, students, classes, classSettings, pairs, sources, factors, l3: {}, l4: {}, events: [] }),
+    );
+    out.push("meta", JSON.stringify({ ...base, l3: {}, l4: {}, events: [] }));
+    for (const s of db.students) out.push("student:" + s.code.toUpperCase(), s.pair);
+    for (const id of new Set([...Object.keys(db.l3), ...Object.keys(db.l4)])) out.push("pair:" + id, pairData(db, id));
+  }
+  if (db.aiStatus) out.push("status", JSON.stringify(db.aiStatus));
+  return out;
+}
 
-const blob = (db: DB) => JSON.stringify({ ...db, events: [] });
+async function write(r: Redis, mode: "init" | "reset" | "full" | "pair", version: string, db: DB, pair?: string, previous = "") {
+  const args = fields(db, pair);
+  const events = db.events.map((e) => JSON.stringify(e));
+  return Number(await r.eval(WRITE, keys, [mode, version, previous, "pair:" + (pair ?? ""), args.length, ...args, ...events])) === 1;
+}
 
-async function redisRead(r: Redis): Promise<{ db: DB; ver: string }> {
+async function redisRead(r: Redis, code = "") {
   for (let i = 0; i < 3; i++) {
-    const [raw, ver] = await r.mget<[string | null, string | null]>(DATA_KEY, VER_KEY);
-    if (raw && ver) {
-      const parsed = JSON.parse(raw) as DB;
-      if (isCurrent(parsed)) return { db: withDefaults(parsed), ver: String(ver) };
-      // 예전 형식: 원본을 따로 보관하고, 버전을 비교해 한 번만 새 데이터로 바꾼다.
-      await r.set(`${DATA_KEY}:v${parsed.version ?? 0}.bak`, raw);
-      await r.eval(CAS_SCRIPT, [DATA_KEY, VER_KEY], [String(ver), blob(createSeed())]);
+    const rows = await r.eval<string[], string[]>(READ, keys, [code.toUpperCase()]);
+    if (!rows.length) {
+      const [raw, ver] = await r.mget<[string | null, string | null]>(DATA_KEY, VER_KEY);
+      const old = raw ? (JSON.parse(raw) as DB) : null;
+      const db = old && isCurrent(old) ? withDefaults(old) : createSeed();
+      db.events = []; // 기존 이벤트 리스트는 그대로 유지
+      await write(r, "init", String(ver ?? ""), db);
       continue;
     }
-    // 처음 쓰는 저장소: 동시에 여러 인스턴스가 와도 한 번만 초기 데이터를 넣는다.
-    await r.eval(SEED_SCRIPT, [DATA_KEY, VER_KEY], [blob(createSeed())]);
+    const data = new Map<string, string>();
+    for (let j = 0; j < rows.length; j += 2) data.set(rows[j], rows[j + 1]);
+    const db = withDefaults(JSON.parse(data.get("meta")!));
+    if (data.has("status")) db.aiStatus = JSON.parse(data.get("status")!);
+    for (const [k, v] of data) {
+      if (!k.startsWith("pair:") || !v) continue;
+      const id = k.slice(5);
+      const p = JSON.parse(v);
+      if (p.l3) db.l3[id] = p.l3;
+      if (p.l4) db.l4[id] = p.l4;
+    }
+    return { db, data };
   }
   throw new Error("저장소를 초기화하지 못했습니다.");
 }
@@ -96,16 +150,41 @@ const MAX_ATTEMPTS = 10;
 
 async function redisMutate<T>(r: Redis, fn: (db: DB) => T): Promise<T> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const { db, ver } = await redisRead(r);
-    const result = fn(db); // 충돌 시 다시 실행되므로 fn은 db만 바꿔야 한다.
-    const ok = await r.eval(CAS_SCRIPT, [DATA_KEY, VER_KEY], [ver, blob(db)]);
-    if (Number(ok) === 1) {
-      if (db.events.length) await r.rpush(EVENTS_KEY, ...db.events.map((e) => JSON.stringify(e)));
-      return result;
-    }
+    const { db, data } = await redisRead(r);
+    const result = fn(db);
+    if (await write(r, "full", data.get("rev")!, db)) return result;
     await sleep(15 + Math.random() * 60 * (attempt + 1));
   }
   throw new Error("동시에 저장하는 사람이 많아 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+}
+
+// 요청 안에서 인증, 수업 확인, 저장, 응답 생성에 같은 스냅샷을 사용한다.
+export async function studentSession(code: string) {
+  const r = redis();
+  const snapshot = r ? await redisRead(r, code) : { db: fileDb(), data: new Map<string, string>() };
+  const { db, data } = snapshot;
+  const student = findStudent(db, code);
+  if (!student) return null;
+  const id = student.pair;
+  async function mutate(fn: (d: DB) => void) {
+    if (!r) {
+      fn(db);
+      fileWrite(db);
+      return;
+    }
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      fn(db);
+      if (await write(r, "pair", data.get("epoch")!, db, id, data.get("pair:" + id))) return;
+      await sleep(20 + Math.random() * 60);
+      const fresh = await redisRead(r, code);
+      if (fresh.data.get("epoch") !== data.get("epoch")) throw new Error("수업 설정이 변경되었습니다. 새로고침해 주세요.");
+      Object.assign(db, fresh.db);
+      delete db.aiStatus;
+      data.set("pair:" + id, fresh.data.get("pair:" + id) ?? "");
+    }
+    throw new Error("저장 요청이 겹쳤습니다. 다시 시도해 주세요.");
+  }
+  return { db, student, mutate };
 }
 
 // ───────────────────────── 파일 백엔드 ─────────────────────────
@@ -161,7 +240,7 @@ export async function mutate<T>(fn: (db: DB) => T): Promise<T> {
 export async function replaceDb(next: DB) {
   const r = redis();
   if (r) {
-    await r.eval(REPLACE_SCRIPT, [DATA_KEY, VER_KEY, EVENTS_KEY], [blob(next)]);
+    await write(r, "reset", "", next);
     return;
   }
   (globalThis as Holder).__historyLabDb = next;
@@ -233,17 +312,12 @@ export function getL3(db: DB, pairId: string): L3Pair {
  * 두 학생이 모두 썼으면 "2101: …" 꼴로 한 줄씩 잇는다.
  */
 export function syncL3Legacy(l3: L3Pair, members: string[]) {
-  const join = (rows: [string, string][]) =>
-    rows.length === 1 ? rows[0][1] : rows.map(([code, text]) => `${code}: ${text}`).join("\n");
-  const firsts = members
-    .map((c) => [c, l3.firstThoughts?.[c]?.text.trim() ?? ""] as [string, string])
-    .filter(([, t]) => t);
+  const join = (rows: [string, string][]) => (rows.length === 1 ? rows[0][1] : rows.map(([code, text]) => `${code}: ${text}`).join("\n"));
+  const firsts = members.map((c) => [c, l3.firstThoughts?.[c]?.text.trim() ?? ""] as [string, string]).filter(([, t]) => t);
   l3.firstThought = join(firsts);
   const summaries: L3Pair["summaries"] = {};
   for (const e of EXPERT_IDS) {
-    const rows = members
-      .map((c) => [c, l3.summariesBy?.[c]?.[e]?.text.trim() ?? ""] as [string, string])
-      .filter(([, t]) => t);
+    const rows = members.map((c) => [c, l3.summariesBy?.[c]?.[e]?.text.trim() ?? ""] as [string, string]).filter(([, t]) => t);
     if (rows.length) summaries[e] = join(rows);
   }
   l3.summaries = summaries;
@@ -268,4 +342,47 @@ export function pairMembers(db: DB, pairId: string) {
 
 export function classSettings(db: DB, cls: string): ClassSettings {
   return (db.classSettings[cls] ??= { activeLesson: 0, boardPublished: false, l5CaseOpen: false, l5IndividualClosed: false });
+}
+
+// 서버리스 인스턴스 간에도 429 대기 시간과 요청 수를 공유한다.
+const localLimits = new Map<string, { until: number; times: number[] }>();
+export async function aiCapacity(provider: string, pauseMs = 0) {
+  const limit = Math.max(0, Math.floor(Number(process.env.AI_RPM_LIMIT) || 0));
+  const r = redis();
+  const time = Date.now();
+  if (r) {
+    const key = "historylab:ai:" + provider;
+    return Number(
+      await r.eval(
+        `
+      local ttl = redis.call('PTTL',KEYS[1])
+      local pause = tonumber(ARGV[1])
+      if pause > ttl and pause > 0 then
+        redis.call('SET',KEYS[1],'1','PX',pause)
+        return pause
+      end
+      if ttl > 0 then return ttl end
+      local limit = tonumber(ARGV[2])
+      if limit > 0 then
+        redis.call('ZREMRANGEBYSCORE',KEYS[2],'-inf',tonumber(ARGV[3])-60000)
+        if redis.call('ZCARD',KEYS[2]) >= limit then return 60000 end
+        redis.call('ZADD',KEYS[2],ARGV[3],ARGV[4])
+        redis.call('EXPIRE',KEYS[2],60)
+      end
+      return 0`,
+        [key + ":pause", key + ":recent"],
+        [pauseMs, limit, time, newId()],
+      ),
+    );
+  }
+  const state = localLimits.get(provider) ?? { until: 0, times: [] };
+  localLimits.set(provider, state);
+  if (pauseMs) state.until = Math.max(state.until, time + pauseMs);
+  if (state.until > time) return state.until - time;
+  if (limit) {
+    state.times = state.times.filter((t) => t > time - 60000);
+    if (state.times.length >= limit) return 60000;
+    state.times.push(time);
+  }
+  return 0;
 }
