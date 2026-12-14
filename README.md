@@ -40,7 +40,11 @@ npm run dev                  # 개발 모드: http://localhost:3000
 
 ## 전문가 에이전트 (AI)
 
-- `ANTHROPIC_API_KEY`가 있으면 Claude API(`claude-opus-5-5`)를 호출하고, 없으면 미리 작성된 **시연 응답**으로 동작합니다. `AI_MODE=mock|claude`로 강제할 수 있습니다.
+- Gemini와 Claude 가운데 하나를 씁니다. `AI_MODE=gemini|claude|mock`으로 고릅니다.
+  - **Gemini**: `GEMINI_API_KEY`(Google AI Studio에서 발급)를 넣습니다. 모델 기본값은 `gemini-flash-latest`(최신 Flash 별칭)이고, `GEMINI_MODEL`로 바꿀 수 있습니다.
+  - **Claude**: `ANTHROPIC_API_KEY`를 넣습니다. 모델 기본값은 `claude-opus-5-5`이고, `CLAUDE_MODEL`로 바꿀 수 있습니다.
+  - `AI_MODE`를 비워 두면 `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` 순서로 있는 키를 씁니다. 키가 없으면 미리 작성된 **시연 응답**으로 동작합니다.
+- 교사 화면 위쪽에 지금 쓰는 AI(Gemini, Claude, 시연 응답)가 표시됩니다.
 - 시연 응답은 `[시연 응답]`으로 시작하며, 대화 로그 CSV의 `시연 응답` 열이 1입니다. 분석에서 빼 주세요.
 - 프롬프트는 `src/lib/ai.ts`에 있습니다. 교사가 등록한 사료만 근거로 들고, 사료가 없으면 수치, 인용을 지어내지 않도록 했습니다.
 
@@ -48,7 +52,7 @@ npm run dev                  # 개발 모드: http://localhost:3000
 
 1. GitHub 저장소를 Vercel에서 Import합니다 (Framework: Next.js, 설정 변경 불필요).
 2. 프로젝트 **Storage** 탭 → **Upstash Redis** 생성, 연결 (무료 플랜 가능, 리전은 가까운 곳 권장). 연결하면 `UPSTASH_REDIS_REST_*`(또는 `KV_REST_API_*`) 환경변수가 자동으로 추가됩니다.
-3. **Settings → Environment Variables**에 `TEACHER_PASSCODE`, `SESSION_SECRET`(긴 임의 문자열), `ANTHROPIC_API_KEY`를 추가합니다.
+3. **Settings → Environment Variables**에 `TEACHER_PASSCODE`, `SESSION_SECRET`(긴 임의 문자열), AI 키를 추가합니다. Gemini를 쓰면 `AI_MODE=gemini`와 `GEMINI_API_KEY`, Claude를 쓰면 `ANTHROPIC_API_KEY`입니다.
 4. **Redeploy** 합니다.
 
 Redis 없이 Vercel에 올리면 데이터가 사라지므로, 저장소가 연결되지 않은 채 `VERCEL` 환경에서 실행되면 오류를 내도록 했습니다.
@@ -61,7 +65,7 @@ Redis 없이 Vercel에 올리면 데이터가 사라지므로, 저장소가 연�
 - [ ] **저장소**: `KV_REST_API_URL`/`KV_REST_API_TOKEN` 또는 `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN`이 있어야 합니다. DB를 Vercel에 연결하면 자동으로 추가됩니다. `STORAGE_KV_REST_API_URL`처럼 접두사가 붙은 이름은 앱이 읽지 못합니다 (접두사 없는 이름으로 같은 값을 추가하거나 `src/lib/db.ts`의 환경변수 이름을 추가).
 - [ ] **`TEACHER_PASSCODE`**: 자동으로 들어가지 않습니다. 없으면 교사 비밀번호가 `teacher`가 되어 학생이 교사 화면에 들어올 수 있습니다.
 - [ ] **`SESSION_SECRET`**: 자동으로 들어가지 않습니다. 없으면 코드에 공개된 기본 비밀값으로 로그인 쿠키가 서명됩니다. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`로 만든 값을 넣습니다.
-- [ ] **`ANTHROPIC_API_KEY`**: 전문가 AI를 실제로 쓸 때만 필요합니다. 없으면 시연 응답으로 동작합니다.
+- [ ] **AI 키 (`GEMINI_API_KEY` 또는 `ANTHROPIC_API_KEY`)**: 전문가 AI를 실제로 쓸 때만 필요합니다. 없으면 시연 응답으로 동작합니다. Gemini를 쓰면 `AI_MODE=gemini`도 넣어 두면 확실합니다.
 - [ ] 환경변수를 바꾼 뒤에는 **Redeploy**해야 적용됩니다.
 - [ ] Environments에 Production뿐 아니라 Preview도 체크되어 있는지 봅니다 (미리보기 배포를 쓸 때).
 
@@ -69,7 +73,7 @@ Redis 없이 Vercel에 올리면 데이터가 사라지므로, 저장소가 연�
 - [ ] 학번(예: `2101`)으로 입장되는지 확인합니다. 저장소가 연결되지 않았으면 입장 단계에서 500 오류가 납니다 (의도된 동작).
 - [ ] `/teacher`에서 진행 차시를 바꾸고 **새로고침해도 유지**되는지 확인합니다 (저장이 실제로 되는지 확인).
 - [ ] 한 반에 1, 2차시를 연 뒤 학생 26명이 동시에 제출했을 때 누락이 없는지 확인합니다. 동시 저장 충돌 처리는 가짜 Redis 서버로만 시험했고, **실제 Upstash에서는 아직 검증하지 않았습니다.**
-- [ ] 전문가 AI(`ANTHROPIC_API_KEY`) 응답이 60초 안에 오는지 확인합니다. 4차시 API는 `maxDuration = 60`입니다. 요금제에 따라 허용 시간이 더 짧으면 응답이 끊길 수 있습니다.
+- [ ] 교사 화면 위쪽에 "AI: Gemini"(또는 Claude)가 보이는지, 4차시에서 전문가 응답이 60초 안에 오는지 확인합니다. 4차시 API는 `maxDuration = 60`입니다. 요금제에 따라 허용 시간이 더 짧으면 응답이 끊길 수 있습니다.
 - [ ] 테스트 기록은 수업 전에 교사 화면 **전체 초기화**로 지웁니다.
 
 ### 운영 시 주의

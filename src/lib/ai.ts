@@ -1,26 +1,55 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { FinishReason, GoogleGenAI } from "@google/genai";
 import { EXPERTS, WW2_QUESTION } from "./constants";
 import type { ChatMessage, ExpertId, L3Pair, Source } from "./types";
 
 /**
  * 전문가 에이전트 호출.
- * - AI_MODE=claude: Claude API 호출
+ * - AI_MODE=claude: Claude API 호출 (ANTHROPIC_API_KEY)
+ * - AI_MODE=gemini: Gemini API 호출 (GEMINI_API_KEY)
  * - AI_MODE=mock 또는 API 키 없음: 미리 작성된 시연 응답 (화면, 흐름 시험용)
+ * AI_MODE를 비워 두면 ANTHROPIC_API_KEY, GEMINI_API_KEY 순서로 있는 키를 쓴다.
  */
 
-export function aiMode(): "claude" | "mock" {
-  const mode = process.env.AI_MODE?.trim();
-  if (mode === "mock") return "mock";
-  if (mode === "claude") return "claude";
-  return process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN ? "claude" : "mock";
+export type AiMode = "claude" | "gemini" | "mock";
+
+function geminiKey() {
+  return process.env.GEMINI_API_KEY?.trim() || process.env.GOOGLE_API_KEY?.trim() || "";
 }
 
-const MODEL = () => process.env.CLAUDE_MODEL?.trim() || "claude-opus-5-5";
+export function aiMode(): AiMode {
+  const mode = process.env.AI_MODE?.trim().toLowerCase();
+  if (mode === "mock" || mode === "claude" || mode === "gemini") return mode;
+  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "claude";
+  if (geminiKey()) return "gemini";
+  return "mock";
+}
 
-let client: Anthropic | null = null;
-function getClient() {
-  if (!client) client = new Anthropic();
-  return client;
+const CLAUDE_MODEL = () => process.env.CLAUDE_MODEL?.trim() || "claude-opus-5-5";
+// 별칭을 기본값으로 두어 Google이 새 Flash 모델을 내도 코드를 고치지 않아도 되게 한다.
+// 특정 버전으로 고정하려면 GEMINI_MODEL에 모델 이름을 넣는다.
+const GEMINI_MODEL = () => process.env.GEMINI_MODEL?.trim() || "gemini-flash-latest";
+
+let anthropicClient: Anthropic | null = null;
+function getAnthropic() {
+  if (!anthropicClient) anthropicClient = new Anthropic();
+  return anthropicClient;
+}
+
+let geminiClient: GoogleGenAI | null = null;
+function getGemini() {
+  if (!geminiClient) {
+    const apiKey = geminiKey();
+    if (!apiKey) throw new Error("GEMINI_API_KEY가 설정되지 않았습니다.");
+    geminiClient = new GoogleGenAI({ apiKey });
+  }
+  return geminiClient;
+}
+
+/** 제공자와 무관한 대화 형식. 첫 메시지는 user이고 user와 assistant가 번갈아 온다. */
+interface Turn {
+  role: "user" | "assistant";
+  content: string;
 }
 
 export interface ExpertContext {
@@ -77,15 +106,15 @@ ${pairContext || "(기록 없음)"}`;
 
 const REFUSAL_TEXT = "이 질문에는 답하기 어렵습니다. 제2차 세계대전의 원인과 관련해 다시 질문해 주세요.";
 
-async function callClaude(system: string, messages: Anthropic.Beta.BetaMessageParam[]): Promise<string> {
-  const response = await getClient().beta.messages.create({
-    model: MODEL(),
+async function callClaude(system: string, turns: Turn[]): Promise<string> {
+  const response = await getAnthropic().beta.messages.create({
+    model: CLAUDE_MODEL(),
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low" },
     system,
-    messages,
+    messages: turns.map((t) => ({ role: t.role, content: t.content })),
   });
   if (response.stop_reason === "refusal") return REFUSAL_TEXT;
   const text = response.content
@@ -93,6 +122,34 @@ async function callClaude(system: string, messages: Anthropic.Beta.BetaMessagePa
     .join("")
     .trim();
   return text || REFUSAL_TEXT;
+}
+
+const GEMINI_BLOCKED = new Set<string>([
+  FinishReason.SAFETY,
+  FinishReason.RECITATION,
+  FinishReason.BLOCKLIST,
+  FinishReason.PROHIBITED_CONTENT,
+  FinishReason.SPII,
+]);
+
+async function callGemini(system: string, turns: Turn[]): Promise<string> {
+  const response = await getGemini().models.generateContent({
+    model: GEMINI_MODEL(),
+    contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.content }] })),
+    config: {
+      systemInstruction: system,
+      // 생각(thinking) 토큰도 이 한도에 포함되는 모델이 있어 넉넉히 둔다. 답 길이는 프롬프트로 제한한다.
+      maxOutputTokens: 8000,
+    },
+  });
+  if (response.promptFeedback?.blockReason) return REFUSAL_TEXT;
+  const finish = response.candidates?.[0]?.finishReason;
+  if (finish && GEMINI_BLOCKED.has(finish)) return REFUSAL_TEXT;
+  return response.text?.trim() || REFUSAL_TEXT;
+}
+
+function callModel(system: string, turns: Turn[]): Promise<string> {
+  return aiMode() === "gemini" ? callGemini(system, turns) : callClaude(system, turns);
 }
 
 /** 관점 비교 대화: 해당 전문가와의 이전 대화 + 새 질문 */
@@ -103,29 +160,29 @@ export async function expertChatReply(
   author: string,
 ): Promise<{ text: string; mock: boolean }> {
   if (aiMode() === "mock") return { text: mockChat(ctx.expert, question), mock: true };
-  const messages: Anthropic.Beta.BetaMessageParam[] = [];
+  const turns: Turn[] = [];
   for (const m of history) {
     const role = m.role === "student" ? "user" : "assistant";
     const content = m.role === "student" ? `[${m.author ?? "학생"}] ${m.text}` : m.text;
-    const last = messages.at(-1);
-    if (last && last.role === role) last.content = `${last.content as string}\n\n${content}`;
-    else messages.push({ role, content });
+    const last = turns.at(-1);
+    if (last && last.role === role) last.content = `${last.content}\n\n${content}`;
+    else turns.push({ role, content });
   }
-  if (messages[0]?.role === "assistant") messages.shift();
+  if (turns[0]?.role === "assistant") turns.shift();
   const q = `[${author}] ${question}`;
-  const last = messages.at(-1);
-  if (last && last.role === "user") last.content = `${last.content as string}\n\n${q}`;
-  else messages.push({ role: "user", content: q });
-  return { text: await callClaude(systemPrompt(ctx, "compare"), messages), mock: false };
+  const last = turns.at(-1);
+  if (last && last.role === "user") last.content = `${last.content}\n\n${q}`;
+  else turns.push({ role: "user", content: q });
+  return { text: await callModel(systemPrompt(ctx, "compare"), turns), mock: false };
 }
 
 /** 공동 글쓰기: 설명문 초안 검토 */
 export async function expertDraftReview(ctx: ExpertContext, draft: string): Promise<{ text: string; mock: boolean }> {
   if (aiMode() === "mock") return { text: mockReview(ctx.expert), mock: true };
-  const messages: Anthropic.Beta.BetaMessageParam[] = [
+  const turns: Turn[] = [
     { role: "user", content: `우리 짝이 쓴 설명문 초안입니다. 전문가의 관점에서 검토해 주세요.\n\n"""\n${draft}\n"""` },
   ];
-  return { text: await callClaude(systemPrompt(ctx, "review"), messages), mock: false };
+  return { text: await callModel(systemPrompt(ctx, "review"), turns), mock: false };
 }
 
 function mockChat(expert: ExpertId, question: string): string {

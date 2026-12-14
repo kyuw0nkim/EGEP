@@ -7,7 +7,7 @@ import { classSettings, getDb, getL4, logEvent, mutate, newId, now, pairMembers 
 import { EXPERT_IDS, type ChatMessage, type ExpertId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-// 전문가(Claude) 응답을 기다리는 동안 서버리스 함수가 끊기지 않도록 한다.
+// 전문가(AI) 응답을 기다리는 동안 서버리스 함수가 끊기지 않도록 한다.
 export const maxDuration = 60;
 
 async function view(pairId: string, cls: string) {

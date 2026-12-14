@@ -107,7 +107,11 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               {data.classes.find((c) => c.id === data.cls)?.name} / <strong>{current}</strong>
             </span>
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              {data.aiMode === "mock" && <span className="chip orange">AI 시연 응답 모드</span>}
+              {data.aiMode === "mock" ? (
+                <span className="chip orange">AI 시연 응답 모드</span>
+              ) : (
+                <span className="chip">AI: {data.aiMode === "gemini" ? "Gemini" : "Claude"}</span>
+              )}
               <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
             </span>
           </header>

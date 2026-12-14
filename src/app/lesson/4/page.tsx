@@ -22,7 +22,7 @@ interface L4View {
   sources: { id: string; title: string; expert: string }[];
   maxTurns: number;
   boardPublished: boolean;
-  aiMode: "claude" | "mock";
+  aiMode: "claude" | "gemini" | "mock";
 }
 
 type TextField = "question" | "comparisonNote" | "draft" | "reflection";

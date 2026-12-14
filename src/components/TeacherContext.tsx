@@ -11,7 +11,7 @@ export type TeacherState = Omit<DB, "events" | "settings" | "classes" | "classSe
   classes: (ClassRoom & { activeLesson: LessonNo; students: number })[];
   settings: Settings & ClassSettings;
   eventCount: number;
-  aiMode: "claude" | "mock";
+  aiMode: "claude" | "gemini" | "mock";
 };
 
 export const TeacherCtx = createContext<{ state: TeacherState; reload: () => Promise<void> } | null>(null);
