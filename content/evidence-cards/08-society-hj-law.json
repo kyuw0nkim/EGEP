@@ -1,0 +1,11 @@
+{
+  "agent": "society",
+  "source": "사회문화 2. 「히틀러 유겐트법(Gesetz über die Hitler-Jugend)」, 1936년 12월 1일, Reichsgesetzblatt 1936, I, 113호, 993쪽. 영어 번역: 뉘른베르크 문서 1392-PS (Nazi Conspiracy and Aggression 3권, 972~973쪽)",
+  "tag": "나치 정부의 법령 (1936년 12월, 히틀러와 라머스 서명)",
+  "cards": [
+    {"id": "사회문화-7", "page": "전문", "summary": "법의 앞머리는 독일 민족의 미래가 청소년에게 달려 있으므로 청소년이 앞으로의 의무를 위해 준비되어야 한다고 밝힌다. 그래서 제국 정부가 이 법을 만들었다고 한다.", "quote": "The future of the German Nation depends upon its youth, and German youth shall have to be prepared for its future duties.", "quoteKo": "독일 민족의 미래는 청소년에게 달려 있으며, 독일 청소년은 앞으로의 의무를 위해 준비되어야 한다."},
+    {"id": "사회문화-8", "page": "제1조, 제2조", "summary": "제1조는 제국 안의 모든 독일 청소년을 히틀러 유겐트에 넣는다. 제2조는 청소년이 가정과 학교에서 자라는 것과 함께, 히틀러 유겐트를 통해 몸과 정신과 도덕 면에서 민족사회주의 정신으로 교육받아 민족과 공동체에 봉사하게 한다고 정한다.", "quote": "All of the German youth in the Reich are organized within the Hitler Youth.", "quoteKo": "제국 안의 모든 독일 청소년은 히틀러 유겐트에 조직된다."},
+    {"id": "사회문화-9", "page": "제3조", "summary": "히틀러 유겐트를 통한 청소년 교육은 나치당의 '독일 청소년 제국지도자'가 맡는다. 그는 '독일 제국 청소년지도자'라는 직함을 갖고, 그의 관청은 베를린에 있는 상급 정부 기관으로서 총통 겸 제국 총리에게 직접 책임진다. 당 조직이 국가 기관이 된 것이다."},
+    {"id": "사회문화-10", "page": "제4조와 서명", "summary": "이 법을 시행하는 데 필요한 모든 규정은 총통 겸 제국 총리가 정한다. 법에는 1936년 12월 1일 베를린에서 히틀러와 제국 총리실장 라머스가 서명했다."}
+  ]
+}
