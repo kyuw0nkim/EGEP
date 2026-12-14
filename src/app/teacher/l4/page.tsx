@@ -192,8 +192,8 @@ function PairDetail({ pairId }: { pairId: string }) {
     <div className="t-grid2" style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
         <div className="t-compare-box">
-          <h3>3차시 공동 첫 생각{l3?.demo ? " (시연 기록)" : ""}</h3>
-          <p>{l3?.firstThought ?? "없음"}</p>
+          <h3>3차시 첫 생각{l3?.demo ? " (시연 기록)" : ""}</h3>
+          <p style={{ whiteSpace: "pre-wrap" }}>{l3?.firstThought || "없음"}</p>
         </div>
         <div className="t-compare-box">
           <h3>오늘 더 알아보고 싶은 것</h3>

@@ -36,6 +36,8 @@ export interface Factor {
 
 /** 모든 반에 똑같이 쓰는 설정 */
 export interface Settings {
+  /** 3차시 전문가별 최대 질문 수 */
+  l3MaxTurns: number;
   /** 4차시 전문가별 최대 질문 턴 */
   l4MaxTurns: number;
   /** 5차시 개인 응답 제출 후 학생에게 1차시 응답을 보여줄지 */
@@ -66,15 +68,58 @@ export interface L2Response {
   submittedAt?: string;
 }
 
-/** 3차시 결과(3차시 개발 전까지는 시연 데이터 또는 교사 입력) */
+/** 학생이 쓴 글 한 칸 (3차시 첫 생각, 한 줄 정리) */
+export interface L3Text {
+  text: string;
+  updatedAt: string;
+}
+
+/** 근거 카드를 열고 닫은 기록 */
+export interface CardView {
+  at: string;
+  /** 이 화면에 입장한 학번 (기기) */
+  viewer: string;
+  /** 그때 '지금 입력하는 사람'으로 고른 학번 */
+  author?: string;
+  expert: ExpertId;
+  cardId: string;
+  /** 카드가 붙어 있던 전문가 답 */
+  messageId?: string;
+  action: "open" | "close";
+  /** 닫을 때: 펼쳐 두었던 시간(밀리초) */
+  ms?: number;
+}
+
+/**
+ * 3차시 조 기록. 4차시가 firstThought, summaries, visited를 불러온다.
+ * 3차시 화면에서 학생이 쓰면 학생별 기록(firstThoughts, summariesBy)에서 이 세 칸을 다시 만든다.
+ * 3차시를 하지 않은 조는 교사가 세 칸을 직접 넣을 수 있다.
+ */
 export interface L3Pair {
   firstThought: string;
   summaries: Partial<Record<ExpertId, string>>;
   visited: ExpertId[];
   demo?: boolean;
+  /** 교사가 수업 설정 화면에서 세 칸을 직접 고침 (4차시는 학생별 기록 대신 이 세 칸을 보여 준다) */
+  manual?: boolean;
+  /** 학생별 첫 생각 (학번 → 글) */
+  firstThoughts?: Record<string, L3Text>;
+  /** 학생별 전문가 한 줄 정리 (학번 → 전문가 → 글) */
+  summariesBy?: Record<string, Partial<Record<ExpertId, L3Text>>>;
+  /** 세 전문가와 나눈 대화 전체 */
+  messages?: ChatMessage[];
+  /** 근거 카드 열람 기록 */
+  cardViews?: CardView[];
+  /** 학생 화면 단계: 1 첫 생각, 2 전문가 고르기, 3 대화, 4 한 줄 정리, 5 제출 */
+  step?: number;
+  /** 지금 만나고 있는 전문가 */
+  expert?: ExpertId;
+  startedAt?: string;
+  updatedAt?: string;
+  submittedAt?: string;
 }
 
-export type ChatMode = "l4-compare" | "l4-review";
+export type ChatMode = "l3-chat" | "l4-compare" | "l4-review";
 
 export interface ChatMessage {
   id: string;
@@ -86,6 +131,14 @@ export interface ChatMessage {
   text: string;
   at: string;
   mock?: boolean;
+  /** 3차시: 답에 붙은 근거 카드 번호 (이 전문가의 카드로 확인된 것) */
+  cards?: string[];
+  /** 3차시: 카드 목록에 없거나 다른 전문가의 카드 번호 */
+  unknownCards?: string[];
+  /** 3차시: 모델이 답을 거절해 고정 문구를 보여 준 답 */
+  refused?: boolean;
+  /** 3차시: 대화를 여는 전문가의 고정 인사 */
+  greeting?: boolean;
 }
 
 export interface CausalLink {

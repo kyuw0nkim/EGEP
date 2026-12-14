@@ -6,7 +6,7 @@ import { EXPERTS, L4_GUIDE, L4_STEPS, WW2_QUESTION, shortId } from "@/lib/consta
 import { api, copyText, fmtTime, isSubmitShortcut, useAutosave, useLeaveWarning } from "@/lib/client";
 import { useConfirm, useToast } from "@/components/Feedback";
 import { SaveState } from "@/components/Status";
-import { factorLabel, nextReviewer } from "@/lib/logic";
+import { factorLabel, l3Lines, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
 import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "@/lib/types";
 import { Icon } from "@/components/Icon";
@@ -195,7 +195,15 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
 
       <div className="s-box">
         <h2 style={{ margin: "0 0 6px", fontSize: 16 }}>지난 시간의 우리 생각</h2>
-        {l3?.firstThought ? <p className="s-quote">&ldquo;{l3.firstThought}&rdquo;</p> : <p className="s-muted">3차시 기록이 없습니다.</p>}
+        {l3Lines(l3, "first").length ? (
+          l3Lines(l3, "first").map((r, i) => (
+            <p key={i} className="s-quote">
+              {r.code && <span className="s-muted">{r.code} </span>}&ldquo;{r.text}&rdquo;
+            </p>
+          ))
+        ) : (
+          <p className="s-muted">3차시 기록이 없습니다.</p>
+        )}
         {l3?.demo && <p className="s-muted" style={{ margin: "6px 0 0" }}>시연용 3차시 기록입니다.</p>}
       </div>
 
@@ -209,11 +217,12 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
               </div>
               <div className="name">{EXPERTS[id].label}</div>
               <div className="sub">{l3?.visited.includes(id) ? "방문함" : "방문 기록 없음"}</div>
-              {l3?.summaries[id] && (
-                <p className="s-muted" style={{ margin: "8px 0 0", textAlign: "left" }}>
-                  {l3.summaries[id]}
+              {l3Lines(l3, id).map((r, i) => (
+                <p key={i} className="s-muted" style={{ margin: "8px 0 0", textAlign: "left" }}>
+                  {r.code ? `${r.code}: ` : ""}
+                  {r.text}
                 </p>
-              )}
+              ))}
             </div>
           ))}
         </div>
@@ -278,8 +287,15 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
                 <ExpertIcon id={id} /> {EXPERTS[id].label}
               </td>
               <td>
-                {view.l3?.summaries[id] ?? EXPERTS[id].defaultSummary}
-                <div className="s-muted">{view.l3?.summaries[id] ? "3차시 우리 정리" : "주요 설명 예시"}</div>
+                {l3Lines(view.l3, id).length
+                  ? l3Lines(view.l3, id).map((r, i) => (
+                      <div key={i}>
+                        {r.code && <span className="s-muted">{r.code} </span>}
+                        {r.text}
+                      </div>
+                    ))
+                  : EXPERTS[id].defaultSummary}
+                <div className="s-muted">{l3Lines(view.l3, id).length ? "3차시 우리 정리" : "주요 설명 예시"}</div>
               </td>
             </tr>
           ))}

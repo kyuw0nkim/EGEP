@@ -3,35 +3,60 @@ import type { IconName } from "@/components/Icon";
 
 /** 클라이언트와 서버가 함께 쓰는 고정 문구와 설정 */
 
-export const EXPERTS: Record<
-  ExpertId,
-  { id: ExpertId; label: string; name: string; title: string; focus: string; defaultSummary: string; icon: IconName }
-> = {
+export interface ExpertInfo {
+  id: ExpertId;
+  label: string;
+  name: string;
+  title: string;
+  /** 4차시 프롬프트와 화면에 쓰는 짧은 관점 */
+  focus: string;
+  /** 3차시 기록이 없을 때 4차시에 보이는 주요 설명 예시 */
+  defaultSummary: string;
+  /** 3차시 전문가 고르기 화면의 1인칭 관점 문장 */
+  perspective: string;
+  /** 3차시 대화를 여는 고정 인사 */
+  greeting: string;
+  icon: IconName;
+}
+
+export const EXPERTS: Record<ExpertId, ExpertInfo> = {
   politics: {
     id: "politics",
     label: "정치",
     name: "김도현",
-    title: "정치사 전문가",
-    focus: "국가 간 외교, 동맹, 팽창정책",
-    defaultSummary: "국가의 팽창정책과 국제사회의 대응",
+    title: "정치사 연구자",
+    focus: "히틀러와 나치 지도부의 전쟁 목표, 외교 판단",
+    defaultSummary: "히틀러와 나치 지도부의 결정과 외교 판단이 전쟁으로 이어졌다",
+    perspective:
+      "히틀러와 나치 지도부의 결정이 전쟁을 불렀다고 생각해요. 다만 처음부터 계획했는지, 기회를 잡아 나갔는지는 학자마다 달라요.",
+    greeting:
+      "안녕하세요, 정치사 연구자 김도현이에요. 저는 히틀러와 나치 지도부의 결정이 전쟁을 불렀다고 봐요. 두 분의 첫 생각을 읽었어요. 지도자들의 목표와 판단에 대해 무엇이 궁금한가요?",
     icon: "landmark",
   },
   economy: {
     id: "economy",
     label: "경제",
     name: "이서연",
-    title: "경제사 전문가",
-    focus: "대공황과 경제적 불안정",
-    defaultSummary: "대공황과 경제적 불안정",
+    title: "경제사 연구자",
+    focus: "관세 전쟁, 무역 감소, 경제권 경쟁",
+    defaultSummary: "관세 장벽과 경제권 경쟁이 국제 협력을 무너뜨렸다",
+    perspective:
+      "나라마다 관세 장벽을 쌓자 무역과 협력이 무너졌어요. 독일은 그 틈에 자기 중심의 유럽 경제권을 만들려 했다고 생각해요.",
+    greeting:
+      "안녕하세요, 경제사 연구자 이서연이에요. 저는 관세 장벽과 무역 단절이 나라 사이의 협력을 무너뜨렸다고 봐요. 두 분의 첫 생각을 읽었어요. 경제와 전쟁의 관계에서 무엇이 궁금한가요?",
     icon: "chart",
   },
   society: {
     id: "society",
     label: "사회문화",
     name: "박지민",
-    title: "사회문화사 전문가",
-    focus: "민족주의, 인종주의, 선전과 대중 동원",
-    defaultSummary: "민족주의, 인종주의, 선전과 대중 동원",
+    title: "사회문화사 연구자",
+    focus: "청소년 조직과 교육, 선전, 사람들의 동의와 침묵",
+    defaultSummary: "교육과 선전으로 길러진 세대와 사람들의 동의, 침묵이 전쟁을 가능하게 했다",
+    perspective:
+      "나치는 어릴 때부터 청소년을 전쟁에 나설 세대로 길렀어요. 많은 사람이 따르거나 침묵했기에 전쟁이 가능했다고 생각해요.",
+    greeting:
+      "안녕하세요, 사회문화사 연구자 박지민이에요. 저는 보통 사람들이 왜 따르거나 침묵했는지에 주목해요. 두 분의 첫 생각을 읽었어요. 당시 사람들과 청소년에 대해 무엇이 궁금한가요?",
     icon: "users",
   },
 };
@@ -54,6 +79,19 @@ export const L4_GUIDE = {
     "정치, 경제, 사회문화적 원인을 반드시 같은 비중으로 다룰 필요는 없습니다. 역사적 근거에 따라 중요성을 판단하고, 서로 연결된 원인이 있다면 그 관계를 설명해 보세요.",
   writingCheck: "우리가 제시한 원인에 근거가 있는가? 다른 해석도 가능한가? 여러 원인의 관계를 설명했는가?",
   writingPlaceholder: "우리는 제2차 세계대전이 일어난 원인을 …라고 설명할 수 있다고 생각한다. 그 이유는 …",
+};
+
+/** 3차시 학생 화면 단계 */
+export const L3_STEPS = ["첫 생각", "전문가 고르기", "대화", "한 줄 정리", "제출"];
+
+/** 3차시 고정 안내 문구 */
+export const L3_GUIDE = {
+  firstThoughtPrompt: "지금 내가 생각하는 제2차 세계대전의 원인을 쓰고, 그렇게 생각하는 이유도 함께 써 보세요.",
+  firstThoughtPlaceholder: "나는 제2차 세계대전이 …때문에 일어났다고 생각한다. 그 이유는 …",
+  chooseIntro: "세 전문가는 같은 질문을 서로 다르게 설명해요. 한 명씩 만나 대화하고, 대화가 끝나면 한 줄로 정리하세요.",
+  chatHint: "두 사람이 상의해서 질문하세요. 전문가의 답 아래 카드 번호를 누르면 그 근거 자료의 요약을 볼 수 있어요.",
+  summaryStem: "이 전문가는 전쟁의 원인을 …으로 설명한다.",
+  refusal: "이 질문은 선생님과 함께 이야기해 보세요.",
 };
 
 export const L4_STEPS = ["이어가기", "관점 비교", "원인 연결", "공동 글쓰기", "Wrap-up"];

@@ -259,6 +259,19 @@ button.s-expert.selected:hover:not(:disabled) { border-color: var(--s-accent); b
 .s-author button { background: transparent; border: none; padding: 5px 12px; min-height: 34px; font-size: 13.5px; color: var(--s-text-2); }
 .s-author button.active { background: var(--s-accent); color: var(--s-on-accent); font-weight: 700; }
 .s-rank { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+/* 3차시: 전문가 관점 문장과 근거 카드 */
+.l3-experts .s-expert { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.l3-perspective { margin: 8px 0; font-size: 13.5px; line-height: 1.5; color: var(--s-text-2); text-align: left; }
+.l3-cards { margin-top: 8px; white-space: normal; }
+.l3-cards-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.l3-cardref { border: 1px solid var(--s-control-line); background: var(--s-card); color: var(--s-text); border-radius: 999px; padding: 3px 10px; min-height: 30px; font-size: 13px; font-weight: 600; }
+.l3-cardref .src { font-weight: 400; color: var(--s-muted); }
+.l3-cardref:hover, .l3-cardref.open { border-color: var(--s-accent); background: var(--s-accent-tint); }
+.l3-card { margin-top: 8px; background: var(--s-card); border: 1px solid var(--s-line-strong); border-left: 4px solid var(--s-accent); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+.l3-card .head { font-size: 13px; color: var(--s-text-2); }
+.l3-card .tag { display: inline-block; margin-top: 4px; font-size: 12.5px; color: var(--s-accent-ink); background: var(--s-accent-tint); border-radius: 6px; padding: 1px 8px; }
+.l3-card p { margin: 6px 0 0; }
+.s-tab:disabled { opacity: 0.45; cursor: not-allowed; }
 @media (max-width: 640px) {
   .student-bg { padding: 16px 10px 48px; }
   .s-card { padding: 18px 16px 20px; border-radius: 16px; }
@@ -394,6 +407,8 @@ button.t-nav { background: none; border-top: 0; border-right: 0; border-bottom: 
 .t-chatlog .m.student { background: var(--t-accent-tint); justify-self: end; max-width: 85%; }
 .t-chatlog .m.expert { background: #f4f2ee; max-width: 85%; }
 .t-chatlog .who { font-size: 12px; color: var(--t-muted); }
+.t-chatlog .cards { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+.t-chatlog .cards .tag { cursor: help; }
 .t-login { min-height: 100vh; display: grid; place-items: center; background: var(--t-bg); color: var(--t-text); }
 .t-login { padding: 16px; }
 .t-login form { width: min(360px, 100%); display: grid; gap: 12px; }

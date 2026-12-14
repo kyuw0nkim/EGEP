@@ -35,6 +35,7 @@ export async function POST(req: Request) {
           if (typeof patch[k] === "boolean") c[k] = patch[k];
         }
         if (typeof patch.l5ShowPreAfterSubmit === "boolean") s.l5ShowPreAfterSubmit = patch.l5ShowPreAfterSubmit;
+        if (patch.l3MaxTurns !== undefined) s.l3MaxTurns = Math.min(20, Math.max(1, Number(patch.l3MaxTurns) || 5));
         if (patch.l4MaxTurns !== undefined) s.l4MaxTurns = Math.min(20, Math.max(1, Number(patch.l4MaxTurns) || 5));
         logEvent(db, "teacher", "settings", { cls, ...(patch as Record<string, unknown>) });
       });
@@ -145,10 +146,14 @@ export async function POST(req: Request) {
           const summaries: Partial<Record<ExpertId, string>> = {};
           const raw = (body.summaries ?? {}) as Record<string, unknown>;
           for (const e of EXPERT_IDS) if (str(raw[e]).trim()) summaries[e] = str(raw[e], 1000);
+          // 3차시 화면 기록(대화, 학생별 글, 카드 열람)은 남기고, 4차시가 불러오는 세 칸만 바꾼다.
+          const prev = db.l3[pairId] && !db.l3[pairId].demo ? db.l3[pairId] : undefined;
           db.l3[pairId] = {
+            ...prev,
             firstThought: str(body.firstThought, 2000),
             summaries,
             visited: EXPERT_IDS.filter((e) => summaries[e]),
+            manual: true,
           };
         }
         logEvent(db, "teacher", `l3.${op}`, { cls });
@@ -179,6 +184,7 @@ export async function POST(req: Request) {
       await mutate((db) => {
         if (kind === "l1" && db.l1[id]) delete db.l1[id].submittedAt;
         if (kind === "l2" && db.l2[id]) delete db.l2[id].submittedAt;
+        if (kind === "l3" && db.l3[id]) delete db.l3[id].submittedAt;
         if (kind === "l4" && db.l4[id]) delete db.l4[id].submittedAt;
         if (kind === "l5i" && db.l5Individual[id]) delete db.l5Individual[id].submittedAt;
         if (kind === "l5a" && db.l5Arguments[id]) delete db.l5Arguments[id].submittedAt;

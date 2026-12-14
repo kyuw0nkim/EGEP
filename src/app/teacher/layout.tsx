@@ -14,6 +14,7 @@ const NAV = [
   { href: "/teacher", label: "수업 설정" },
   { href: "/teacher/l1", label: "1차시 사전 글쓰기" },
   { href: "/teacher/l2", label: "2차시 배경지식 확인" },
+  { href: "/teacher/l3", label: "3차시 전문가 대화" },
   { href: "/teacher/l4", label: "4차시 설명문 게시판" },
   { href: "/teacher/l5", label: "5차시 관점 변화 분석" },
   { href: "/teacher/export", label: "데이터 내보내기" },

@@ -43,7 +43,7 @@ export default function TeacherSetup() {
         <a href="#sec-sources">사료</a>
         <a href="#sec-lists">요인, 문항</a>
         <a href="#sec-case">5차시 사례 자료</a>
-        <a href="#sec-l4">4차시 설정</a>
+        <a href="#sec-l4">3, 4차시 설정</a>
         <a href="#sec-reset">초기화</a>
       </nav>
 
@@ -63,7 +63,7 @@ export default function TeacherSetup() {
           {note("lesson")}
         </div>
         <p className="t-help" style={{ marginBottom: 0 }}>
-          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1, 2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
+          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1, 2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시는 2인 조가 세 전문가와 대화하는 화면이 열립니다.
         </p>
         <div className="t-pills" style={{ marginTop: 12 }}>
           {state.classes.map((c) => (
@@ -98,27 +98,21 @@ export default function TeacherSetup() {
       <CaseMaterial run={run} note={note} />
 
       <section className="t-card t-section" id="sec-l4" aria-labelledby="h-l4">
-        <h2 id="h-l4" style={{ marginTop: 0 }}>4차시 설정 (모든 반 공통)</h2>
-        <label className="t-switch">
-          전문가별 최대 질문 수 (1~20)
-          <input
-            className="t-input"
-            type="number"
-            min={1}
-            max={20}
-            style={{ width: 80 }}
-            defaultValue={state.settings.l4MaxTurns}
-            onBlur={(e) => {
-              const n = Math.round(Number(e.target.value));
-              if (!Number.isFinite(n) || n < 1 || n > 20) {
-                e.target.value = String(state.settings.l4MaxTurns);
-                setMsg({ key: "turns", text: "1에서 20 사이의 숫자를 입력해 주세요.", error: true });
-                return;
-              }
-              if (n !== state.settings.l4MaxTurns) void run("turns", { action: "settings", patch: { l4MaxTurns: n } });
-            }}
+        <h2 id="h-l4" style={{ marginTop: 0 }}>3, 4차시 설정 (모든 반 공통)</h2>
+        <div style={{ display: "grid", gap: 10 }}>
+          <TurnsInput
+            label="3차시 전문가별 최대 질문 수 (1~20)"
+            value={state.settings.l3MaxTurns}
+            onSave={(n) => run("turns", { action: "settings", patch: { l3MaxTurns: n } })}
+            onInvalid={() => setMsg({ key: "turns", text: "1에서 20 사이의 숫자를 입력해 주세요.", error: true })}
           />
-        </label>{" "}
+          <TurnsInput
+            label="4차시 전문가별 최대 질문 수 (1~20)"
+            value={state.settings.l4MaxTurns}
+            onSave={(n) => run("turns", { action: "settings", patch: { l4MaxTurns: n } })}
+            onInvalid={() => setMsg({ key: "turns", text: "1에서 20 사이의 숫자를 입력해 주세요.", error: true })}
+          />
+        </div>{" "}
         {note("turns")}
       </section>
 
@@ -147,6 +141,32 @@ export default function TeacherSetup() {
         {note("reset")}
       </section>
     </>
+  );
+}
+
+function TurnsInput({ label, value, onSave, onInvalid }: { label: string; value: number; onSave: (n: number) => void; onInvalid: () => void }) {
+  return (
+    <label className="t-switch">
+      {label}
+      <input
+        key={value}
+        className="t-input"
+        type="number"
+        min={1}
+        max={20}
+        style={{ width: 80 }}
+        defaultValue={value}
+        onBlur={(e) => {
+          const n = Math.round(Number(e.target.value));
+          if (!Number.isFinite(n) || n < 1 || n > 20) {
+            e.target.value = String(value);
+            onInvalid();
+            return;
+          }
+          if (n !== value) onSave(n);
+        }}
+      />
+    </label>
   );
 }
 
@@ -236,7 +256,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
     <section className="t-card t-section" id="sec-l3" aria-labelledby="h-l3">
       <h2 id="h-l3" style={{ marginTop: 0 }}>3차시 기록 (4차시에서 불러오는 내용)</h2>
       <div className="t-note t-warn">
-        3차시 화면은 아직 개발 전입니다. 4차시 &lsquo;이어가기&rsquo;와 &lsquo;관점 비교&rsquo;는 조별 공동 첫 생각과 전문가별 한 줄 정리를 불러오므로, 지금은 시연 기록({demoCount}개 조)이 들어 있습니다. 실제 수업에서는 시연 기록을 지우고 조별로 직접 입력하거나 3차시 개발 후 자동으로 채웁니다.
+        4차시 &lsquo;이어가기&rsquo;와 &lsquo;관점 비교&rsquo;는 이 표의 첫 생각과 전문가별 한 줄 정리를 불러옵니다. 3차시 화면에서 학생이 쓰면 자동으로 채워지고, 시연 기록은 그때 실제 기록으로 바뀝니다(지금 시연 기록 {demoCount}개 조). 3차시에 빠진 조만 여기서 직접 넣으세요. 대화 전문과 카드 열람 기록은 <a href="/teacher/l3">3차시 전문가 대화</a> 화면에서 봅니다.
       </div>
       <div className="t-toolbar">
         <button className="t-btn" onClick={() => run("l3", { action: "l3", op: "clearDemo" }, "시연 기록을 지웠습니다.")}>
@@ -252,7 +272,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
         <thead>
           <tr>
             <th style={{ width: 60 }}>조</th>
-            <th>공동 첫 생각</th>
+            <th>첫 생각</th>
             {EXPERT_IDS.map((e) => (
               <th key={e}>{EXPERTS[e].label} 정리</th>
             ))}
@@ -269,9 +289,9 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
                 <td>
                   {shortId(p.id)}조 {r?.demo && <span className="chip gray">시연</span>}
                 </td>
-                <td>{r?.firstThought ?? <span style={{ color: "var(--t-faint)" }}>없음</span>}</td>
+                <td style={{ whiteSpace: "pre-wrap" }}>{r?.firstThought || <span style={{ color: "var(--t-faint)" }}>없음</span>}</td>
                 {EXPERT_IDS.map((e) => (
-                  <td key={e} style={{ fontSize: 13 }}>
+                  <td key={e} style={{ fontSize: 13, whiteSpace: "pre-wrap" }}>
                     {r?.summaries[e] ?? ""}
                   </td>
                 ))}
@@ -290,7 +310,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
         <div className="t-card" style={{ marginTop: 12, background: "var(--t-subtle)" }}>
           <h3 style={{ marginTop: 0, fontSize: 15 }}>{shortId(editing)}조 3차시 기록</h3>
           <label className="t-field">
-            <span>공동 첫 생각</span>
+            <span>첫 생각 (두 학생 것을 함께 적어도 됩니다)</span>
             <textarea className="t-textarea" style={{ minHeight: 60 }} value={form.firstThought} onChange={(e) => setForm({ ...form, firstThought: e.target.value })} />
           </label>
           {EXPERT_IDS.map((e) => (

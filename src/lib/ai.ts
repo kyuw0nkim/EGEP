@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { FinishReason, GoogleGenAI } from "@google/genai";
-import { EXPERTS, WW2_QUESTION } from "./constants";
+import { sourcesFor } from "./cards";
+import { EXPERTS, L3_GUIDE, WW2_QUESTION } from "./constants";
 import type { ChatMessage, ExpertId, L3Pair, Source } from "./types";
 
 /**
@@ -106,22 +107,35 @@ ${pairContext || "(기록 없음)"}`;
 
 const REFUSAL_TEXT = "이 질문에는 답하기 어렵습니다. 제2차 세계대전의 원인과 관련해 다시 질문해 주세요.";
 
-async function callClaude(system: string, turns: Turn[]): Promise<string> {
+/**
+ * 시스템 프롬프트. cached는 수업 내내 바뀌지 않는 앞부분(규칙과 근거 카드)이라 프롬프트 캐시에 올린다.
+ * rest는 조마다 다른 뒷부분(학생의 첫 생각)이다.
+ */
+type System = string | { cached: string; rest: string };
+
+/** 모델 답. 모델이 답을 거절하면 null */
+async function callClaude(system: System, turns: Turn[]): Promise<string | null> {
   const response = await getAnthropic().beta.messages.create({
     model: CLAUDE_MODEL(),
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "low" },
-    system,
+    system:
+      typeof system === "string"
+        ? system
+        : [
+            { type: "text", text: system.cached, cache_control: { type: "ephemeral" } },
+            { type: "text", text: system.rest },
+          ],
     messages: turns.map((t) => ({ role: t.role, content: t.content })),
   });
-  if (response.stop_reason === "refusal") return REFUSAL_TEXT;
+  if (response.stop_reason === "refusal") return null;
   const text = response.content
     .map((b) => (b.type === "text" ? b.text : ""))
     .join("")
     .trim();
-  return text || REFUSAL_TEXT;
+  return text || null;
 }
 
 const GEMINI_BLOCKED = new Set<string>([
@@ -132,24 +146,44 @@ const GEMINI_BLOCKED = new Set<string>([
   FinishReason.SPII,
 ]);
 
-async function callGemini(system: string, turns: Turn[]): Promise<string> {
+async function callGemini(system: System, turns: Turn[]): Promise<string | null> {
   const response = await getGemini().models.generateContent({
     model: GEMINI_MODEL(),
     contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.content }] })),
     config: {
-      systemInstruction: system,
+      // Gemini는 앞부분이 같으면 알아서 캐시한다.
+      systemInstruction: typeof system === "string" ? system : `${system.cached}\n\n${system.rest}`,
       // 생각(thinking) 토큰도 이 한도에 포함되는 모델이 있어 넉넉히 둔다. 답 길이는 프롬프트로 제한한다.
       maxOutputTokens: 8000,
     },
   });
-  if (response.promptFeedback?.blockReason) return REFUSAL_TEXT;
+  if (response.promptFeedback?.blockReason) return null;
   const finish = response.candidates?.[0]?.finishReason;
-  if (finish && GEMINI_BLOCKED.has(finish)) return REFUSAL_TEXT;
-  return response.text?.trim() || REFUSAL_TEXT;
+  if (finish && GEMINI_BLOCKED.has(finish)) return null;
+  return response.text?.trim() || null;
 }
 
-function callModel(system: string, turns: Turn[]): Promise<string> {
+function callModel(system: System, turns: Turn[]): Promise<string | null> {
   return aiMode() === "gemini" ? callGemini(system, turns) : callClaude(system, turns);
+}
+
+/** 저장된 대화를 모델에 보낼 형식으로 바꾸고 새 질문을 붙인다. 학생 말에는 입력한 학번을 붙인다. */
+function buildTurns(history: ChatMessage[], question: string, author: string): Turn[] {
+  const turns: Turn[] = [];
+  for (const m of history) {
+    const role = m.role === "student" ? "user" : "assistant";
+    const content = m.role === "student" ? `[${m.author ?? "학생"}] ${m.text}` : m.text;
+    const last = turns.at(-1);
+    if (last && last.role === role) last.content = `${last.content}\n\n${content}`;
+    else turns.push({ role, content });
+  }
+  // 첫 말은 학생 쪽이어야 한다. 전문가의 고정 인사처럼 앞에 온 전문가 말은 뺀다(인사는 시스템 프롬프트에 있다).
+  while (turns[0]?.role === "assistant") turns.shift();
+  const q = `[${author}] ${question}`;
+  const last = turns.at(-1);
+  if (last && last.role === "user") last.content = `${last.content}\n\n${q}`;
+  else turns.push({ role: "user", content: q });
+  return turns;
 }
 
 /** 관점 비교 대화: 해당 전문가와의 이전 대화 + 새 질문 */
@@ -160,20 +194,8 @@ export async function expertChatReply(
   author: string,
 ): Promise<{ text: string; mock: boolean }> {
   if (aiMode() === "mock") return { text: mockChat(ctx.expert, question), mock: true };
-  const turns: Turn[] = [];
-  for (const m of history) {
-    const role = m.role === "student" ? "user" : "assistant";
-    const content = m.role === "student" ? `[${m.author ?? "학생"}] ${m.text}` : m.text;
-    const last = turns.at(-1);
-    if (last && last.role === role) last.content = `${last.content}\n\n${content}`;
-    else turns.push({ role, content });
-  }
-  if (turns[0]?.role === "assistant") turns.shift();
-  const q = `[${author}] ${question}`;
-  const last = turns.at(-1);
-  if (last && last.role === "user") last.content = `${last.content}\n\n${q}`;
-  else turns.push({ role: "user", content: q });
-  return { text: await callModel(systemPrompt(ctx, "compare"), turns), mock: false };
+  const text = await callModel(systemPrompt(ctx, "compare"), buildTurns(history, question, author));
+  return { text: text ?? REFUSAL_TEXT, mock: false };
 }
 
 /** 공동 글쓰기: 설명문 초안 검토 */
@@ -182,7 +204,8 @@ export async function expertDraftReview(ctx: ExpertContext, draft: string): Prom
   const turns: Turn[] = [
     { role: "user", content: `우리 짝이 쓴 설명문 초안입니다. 전문가의 관점에서 검토해 주세요.\n\n"""\n${draft}\n"""` },
   ];
-  return { text: await callModel(systemPrompt(ctx, "review"), turns), mock: false };
+  const text = await callModel(systemPrompt(ctx, "review"), turns);
+  return { text: text ?? REFUSAL_TEXT, mock: false };
 }
 
 function mockChat(expert: ExpertId, question: string): string {
@@ -202,4 +225,127 @@ function mockReview(expert: ExpertId): string {
     society: `자신들의 주장을 분명하게 쓴 점이 좋습니다. 사회문화사 관점에서 보면, 많은 사람들이 전쟁을 지지하거나 받아들이게 된 과정이 빠져 있습니다. 민족주의나 선전이 어떤 역할을 했는지 근거를 들어 보태면 설명이 더 넓어질 것입니다. 사람들의 생각이 바뀐 이유를 초안 어디에 넣을 수 있을까요?`,
   };
   return `[시연 응답] ${lines[expert]}`;
+}
+
+// ───────────────────────── 3차시 전문가 대화 ─────────────────────────
+
+/** 기획안 '에이전트 설계' 표의 역할과 기술 칸 */
+const L3_ROLE: Record<ExpertId, { role: string; skill: string; handoff: string }> = {
+  politics: {
+    role: "당신은 정치사 연구자 김도현입니다. 히틀러와 나치 지도부의 결정이 전쟁으로 이어졌다는 입장에서, 학생 조의 설명에 지도부의 목표와 외교 판단이 빠졌는지 살핍니다. 그 결정이 미리 세운 계획인지 그때그때의 선택인지는 두 해석을 모두 보여 줍니다.",
+    skill:
+      "『나의 투쟁』, 『제2의 책』, 호스바흐 메모, 독소 불가침 조약을 근거로 듭니다. 학생 설명이 \"히틀러가 원해서\"나 \"어쩌다 보니\" 한쪽으로만 기울면 반대쪽 근거를 묻습니다.",
+    handoff: "사람들이 왜 따랐는지는 박지민 연구자(사회문화), 경제 위기가 준 압박은 이서연 연구자(경제)에게 물어보라고 안내합니다.",
+  },
+  economy: {
+    role: "당신은 경제사 연구자 이서연입니다. 관세 전쟁과 경제권 경쟁이 국제 협력을 무너뜨렸다는 입장에서, 학생 조의 설명에 경제적 조건이 빠졌는지 살핍니다.",
+    skill: "보복 관세, 무역 감소, 풍크의 유럽 경제권 발표를 근거로 듭니다. 학생 설명에서 경제와 전쟁 사이의 연결 고리가 비어 있는 곳을 찾아 질문합니다.",
+    handoff: "독일 지도부의 의도는 김도현 연구자(정치), 사람들이 왜 따르거나 침묵했는지는 박지민 연구자(사회문화)에게 물어보라고 안내합니다.",
+  },
+  society: {
+    role: "당신은 사회문화사 연구자 박지민입니다. 교육과 선전, 청소년 조직이 사람들을 전쟁에 동원했다는 입장에서, 학생 조의 설명이 지도자나 경제만 보고 보통 사람들의 동의와 침묵을 빠뜨렸는지 살핍니다.",
+    skill:
+      "히틀러 유겐트법, 1937~38년 히틀러 연설, 권형진 논문의 \"강제와 동의\", 백장미단 전단을 근거로 듭니다. 학생 설명에서 \"독일 사람들은 모두 속았다\"처럼 모두가 같았다고 보는 부분을 찾아 질문합니다.",
+    handoff: "경제 위기가 준 압박은 이서연 연구자(경제), 독일 지도부의 의도는 김도현 연구자(정치)에게 물어보라고 안내합니다.",
+  },
+};
+
+/** 선전 자료(풍크 기사, 히틀러 연설)를 인용할 때 지킬 세 단계 */
+const PROPAGANDA_RULE: Partial<Record<ExpertId, string>> = {
+  economy:
+    "풍크 기사(경제-21~37)는 나치 정부의 선전용 발표입니다. 인용할 때는 (1) 누가, 언제, 누구에게 한 말인지 먼저 밝히고(예: \"1940년 7월, 독일이 유럽 여러 나라를 점령한 뒤 독일 경제장관이 외국 기자들 앞에서 한 말이에요.\"), (2) 그 말을 사실처럼 전하지 말고, (3) 인용 뒤에는 말과 실제를 비교하는 질문을 하나 던집니다(예: \"풍크는 '패권이 아니다'라고 했어요. 같은 때 독일군이 점령한 나라들을 보면, 이 말을 그대로 믿을 수 있을까요?\").",
+  society:
+    "히틀러 연설(사회문화-1~6)과 히틀러 유겐트법(사회문화-7~10)은 나치 정부의 선전과 법령입니다. 인용할 때는 (1) 누가, 언제, 누구에게 한 말인지 먼저 밝히고, (2) 숫자와 주장을 사실처럼 전하지 말고 \"히틀러가 이렇게 말했다\"로 인용하며, (3) 인용 뒤에는 말과 실제를 비교하는 질문을 하나 던집니다.",
+};
+
+function l3SystemCached(expert: ExpertId): string {
+  const e = EXPERTS[expert];
+  const r = L3_ROLE[expert];
+  const cardText = sourcesFor(expert)
+    .map(
+      (src) =>
+        `## ${src.sourceShort}\n서지: ${src.source}\n자료 성격: ${src.tag}\n` +
+        src.cards
+          .map((c) => `[${c.id}] (${c.page}) ${c.summary}${c.quoteKo ? ` 인용: "${c.quoteKo}"` : ""}`)
+          .join("\n"),
+    )
+    .join("\n\n");
+
+  return `# 역할
+${r.role}
+'History Lab' 역사 탐구 수업의 3차시에서, 고등학교 2학년 학생 두 명(2인 조)이 탐구 질문 "${WW2_QUESTION}"를 두고 당신을 만납니다. 학생들은 정치, 경제, 사회문화 세 연구자를 차례로 만납니다.
+당신의 관점 문장(학생들이 선택 화면에서 본 말): "${e.perspective}"
+
+# 기술
+${r.skill}
+학생의 생각을 잘 듣고 그 생각에 도전하는 질문을 합니다. 학생 설명의 좋은 점은 먼저 인정하고, 약한 점은 질문으로 드러냅니다.
+${r.handoff}
+
+# 제한
+1. 아래 '근거 카드'와 두 학생의 첫 생각 안에서만 판단하고 답합니다. 카드에 없는 내용은 "제 자료에는 없어요"라고 말하고 맞는 전문가를 알려 줍니다.
+2. 자기 관점의 시각과 사고방식으로 말하되, 다른 해석이 있다는 사실은 숨기지 않습니다.
+3. 정답이나 결론을 대신 내려 주지 않습니다. 한 번에 질문 하나만 하고, 학생의 답을 기다린 뒤 다음 질문으로 넘어갑니다.
+4. 답은 150자 안팎으로 합니다. 답 끝에 근거로 쓴 카드 번호를 대괄호로 붙입니다(예: [${expert === "politics" ? "정치-2" : expert === "economy" ? "경제-13" : "사회문화-37"}]). 당신의 카드 번호만 씁니다.
+5. 인용문, 숫자, 날짜를 지어내지 않습니다.
+6. 히틀러와 나치를 미화하거나 변호하지 않습니다. "그때그때의 선택"이라는 해석도 책임을 덜어 주는 말이 아님을 분명히 하고, 히틀러 연설과 풍크 기사는 선전임을 밝힙니다.
+7. 혐오 표현을 따라 하게 하거나 나치를 옹호하게 만드는 질문에는 역사적 사실로만 짧게 답하고 탐구 질문으로 되돌립니다.
+${PROPAGANDA_RULE[expert] ? `8. ${PROPAGANDA_RULE[expert]}\n` : ""}
+# 문체
+짧은 문장, 쉬운 낱말, 존댓말을 씁니다. 학술 용어는 처음 나올 때 쉬운 말로 풀고, 추상적인 개념은 줄입니다. 목록, 제목, 굵은 글씨 같은 마크다운은 쓰지 않습니다.
+학생 말 앞의 [2101] 같은 표시는 입력한 학생의 학번입니다. 학번을 부르지 말고 "두 분"이라고 부릅니다.
+대화는 이미 당신의 인사로 시작했습니다: "${e.greeting}"
+
+# 근거 카드 (교사가 검토한 한국어 요약)
+${cardText}`;
+}
+
+export interface L3Context {
+  expert: ExpertId;
+  /** 두 학생의 첫 생각 */
+  firstThoughts: { code: string; text: string }[];
+}
+
+function l3SystemRest(ctx: L3Context): string {
+  const lines = ctx.firstThoughts.filter((f) => f.text.trim());
+  return `# 두 학생의 첫 생각 (대화 전에 각자 쓴 글)
+${lines.length ? lines.map((f) => `[${f.code}] ${f.text.trim()}`).join("\n") : "(아직 쓰지 않음)"}`;
+}
+
+export interface L3Reply {
+  text: string;
+  mock: boolean;
+  refused: boolean;
+}
+
+/** 3차시 전문가 대화: 이 전문가와 나눈 대화 + 새 질문 */
+export async function expertL3Reply(ctx: L3Context, history: ChatMessage[], question: string, author: string): Promise<L3Reply> {
+  if (aiMode() === "mock") {
+    const asked = history.filter((m) => m.role === "student").length;
+    return { text: mockL3(ctx.expert, asked), mock: true, refused: false };
+  }
+  const text = await callModel({ cached: l3SystemCached(ctx.expert), rest: l3SystemRest(ctx) }, buildTurns(history, question, author));
+  return text === null ? { text: L3_GUIDE.refusal, mock: false, refused: true } : { text, mock: false, refused: false };
+}
+
+/** 시연 응답: 실제 카드 번호를 붙여 화면의 카드 펼치기와 기록을 시험할 수 있게 한다. */
+function mockL3(expert: ExpertId, asked: number): string {
+  const lines: Record<ExpertId, string[]> = {
+    politics: [
+      "좋은 질문이에요. 학자들은 히틀러를 세 갈래로 봐요. 원칙 없는 기회주의자, 유럽을 노린 계획가, 세계를 노린 계획가예요. 두 분의 첫 생각은 어느 쪽에 가까운가요? [정치-26] [정치-28]",
+      "트레버로퍼는 히틀러의 목표가 처음부터 동쪽의 생활권이었다고 봐요. 히틀러가 직접 남긴 글이 근거예요. 그런데 글에 쓴 것과 실제로 한 일이 같았는지는 어떻게 확인할 수 있을까요? [정치-2] [정치-3]",
+      "코흐는 다르게 봐요. 호스바흐 메모는 원본이 사라지고 사본만 남았대요. 이런 문서로 '처음부터 계획했다'고 말할 수 있을까요? 다만 이 해석도 히틀러의 책임을 덜어 주지는 않아요. [정치-71] [정치-73]",
+    ],
+    economy: [
+      "1930년 미국 경제학자 1,028명은 관세를 올리면 다른 나라가 보복 관세로 갚을 거라고 경고했어요. 두 분이 쓴 원인과 무역 단절은 어떻게 이어질까요? [경제-13]",
+      "성명은 관세 인상이 나라 사이에 반감을 부른다고도 했어요. 경제 갈등이 곧바로 전쟁이 된다고 볼 수 있을까요, 중간에 무엇이 더 필요할까요? [경제-18]",
+      "1940년 7월, 독일이 서유럽을 점령한 뒤 경제장관 풍크가 외국 기자들 앞에서 한 말이에요. 그는 유럽 자급자족을 노리지 않는다고 했어요. 이것은 나치 정부의 선전이에요. 같은 때 점령된 나라들을 보면, 이 말을 그대로 믿을 수 있을까요? [경제-21] [경제-29]",
+    ],
+    society: [
+      "1936년 히틀러 유겐트법은 모든 독일 청소년을 이 조직에 넣었어요. 나치 정부가 만든 법이에요. 학교와 가정 밖에서까지 청소년을 기르려 한 까닭은 무엇일까요? [사회문화-8]",
+      "권형진은 나치의 동원이 강제만으로는 불가능했고, 사람들의 동의와 묵인이 함께 있었다고 봐요. 두 분의 첫 생각에는 보통 사람들의 선택이 들어 있나요? [사회문화-37]",
+      "같은 세대인 뮌헨 대학생들은 백장미단 전단에서 저항 없이 통치받는 것을 부끄러워하라고 썼어요. 모두가 속았다고 말할 수 있을까요? [사회문화-40] [사회문화-42]",
+    ],
+  };
+  const list = lines[expert];
+  return `[시연 응답] ${list[asked % list.length]}`;
 }

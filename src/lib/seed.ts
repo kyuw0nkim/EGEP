@@ -42,7 +42,7 @@ export function defaultRoster() {
   return out;
 }
 
-/** 3차시가 개발되기 전, 4차시를 시험할 수 있도록 넣는 시연용 3차시 결과 */
+/** 3차시를 하지 않고도 4차시를 시험할 수 있도록 넣는 시연용 3차시 결과. 학생이 3차시 화면에서 쓰기 시작하면 실제 기록으로 바뀐다. */
 export function demoL3(pairIds: string[]): Record<string, L3Pair> {
   const out: Record<string, L3Pair> = {};
   for (const id of pairIds) {
@@ -65,7 +65,7 @@ export function createSeed(): DB {
   const classes = defaultClasses();
   return {
     version: 2,
-    settings: { l4MaxTurns: 5, l5ShowPreAfterSubmit: false },
+    settings: { l3MaxTurns: 5, l4MaxTurns: 5, l5ShowPreAfterSubmit: false },
     classes,
     classSettings: Object.fromEntries(classes.map((c) => [c.id, defaultClassSettings()])),
     students,

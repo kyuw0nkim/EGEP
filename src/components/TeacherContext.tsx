@@ -50,7 +50,7 @@ export function useReopen() {
   const confirm = useConfirm();
   const act = useTeacherAction();
   return useCallback(
-    async (kind: "l1" | "l2" | "l4" | "l5i" | "l5a", id: string, who: string, what: string) => {
+    async (kind: "l1" | "l2" | "l3" | "l4" | "l5i" | "l5a", id: string, who: string, what: string) => {
       const ok = await confirm({
         title: `${who}이(가) 다시 고칠 수 있게 할까요?`,
         body: <p>{what} 제출을 취소하고 다시 쓰기 상태로 돌립니다. 이미 쓴 내용은 그대로 남습니다.</p>,
