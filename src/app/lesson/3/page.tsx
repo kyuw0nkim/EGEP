@@ -1,5 +1,6 @@
 "use client";
 
+import { studentAnswer } from "@/lib/studentAnswer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
 import { EXPERTS, L3_GUIDE, L3_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
@@ -337,6 +338,12 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
   const ids = msg.cards ?? [];
   if (!ids.length) return null;
 
+  const sources = new Map<string, string[]>();
+  for (const id of ids) {
+    const title = view.cards[id]?.sourceShort;
+    if (title) sources.set(title, [...(sources.get(title) ?? []), id]);
+  }
+
   function toggle(id: string) {
     const opened = open[id];
     if (opened) {
@@ -355,11 +362,15 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
   return (
     <div className="l3-cards">
       <div className="l3-cards-row">
-        <span className="s-hint">근거 카드</span>
-        {ids.map((id) => (
-          <button key={id} className={`l3-cardref${open[id] ? " open" : ""}`} aria-expanded={!!open[id]} onClick={() => toggle(id)}>
-            {id}
-            {view.cards[id] && <span className="src"> {view.cards[id].sourceShort}</span>}
+        <span className="s-hint">사료 출처</span>
+        {Array.from(sources, ([title, group]) => (
+          <button
+            key={title}
+            className={open[group[0]] ? "l3-cardref open" : "l3-cardref"}
+            aria-expanded={!!open[group[0]]}
+            onClick={() => group.forEach(toggle)}
+          >
+            {title}
           </button>
         ))}
       </div>
@@ -370,7 +381,7 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
           return (
             <div key={id} className="l3-card">
               <div className="head">
-                <strong>{c.id}</strong> {c.sourceShort}, {c.page}
+                <strong>{c.sourceShort}</strong>, {c.page}
               </div>
               <div className="tag">{c.tag}</div>
               <p>{c.summary}</p>
@@ -418,14 +429,14 @@ function StepChat({ view, l3, act, busy, preview, author, setAuthor, submitted, 
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
               <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${e.name} 연구자`}</div>
-              {m.text}
+              {m.role === "expert" ? studentAnswer(m.text) : m.text}
               {m.role === "expert" && <EvidenceCards msg={m} view={view} author={author} />}
             </div>
           ))}
           {preview?.action === "chat" && preview.expert === expert ? (
             <div className="s-msg expert">
               <div className="who">{EXPERTS[expert].name} · 작성 중</div>
-              {preview.text}
+              {studentAnswer(preview.text, true)}
             </div>
           ) : busy && (
             <div className="s-typing" role="status">

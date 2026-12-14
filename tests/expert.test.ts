@@ -83,3 +83,16 @@ test("Gemini 스트림 중단 시 중복 호출 방지, 429 대기 공유", asyn
   await assert.rejects(run);
   assert.equal(calls, 4);
 });
+
+import { studentAnswer } from "../src/lib/studentAnswer";
+
+test("학생 화면에서 완성 전후의 카드 번호만 숨긴다", () => {
+  const answer = "어떤 선택을 했을까요?";
+  const raw = answer + " [경제-13] [경제-14, 정치-2]";
+  for (let n = answer.length; n <= raw.length; n++) {
+    assert.equal(studentAnswer(raw.slice(0, n), true), answer);
+  }
+  assert.equal(studentAnswer(raw), answer);
+  assert.equal(studentAnswer("성명(1930) [경제-13]"), "성명(1930)");
+  assert.equal(studentAnswer("왜 그렇게 생각하나요?"), "왜 그렇게 생각하나요?");
+});

@@ -56,7 +56,7 @@ export default function TeacherL3() {
       <div className="t-stats">
         <Stat label="시작한 조" value={`${started}/${state.pairs.length}`} sub={`제출 ${submitted}조`} />
         <Stat label="학생 질문" value={totalQ} sub={`전문가별 최대 ${max}회`} />
-        <Stat label="근거 없는 답" value={totalNoEv} sub="카드 번호가 없는 답" />
+        <Stat label="사료 인용 없는 답" value={totalNoEv} sub="되묻기와 안내 포함" />
         <Stat label="카드 열람" value={totalOpens} sub="학생이 카드를 펼친 횟수" />
       </div>
 
@@ -82,7 +82,7 @@ export default function TeacherL3() {
                   {EXPERTS[e].label} 질문
                 </th>
               ))}
-              <th>근거 없음</th>
+              <th>사료 인용 없음</th>
               <th>카드 열람</th>
               <th>상태</th>
               <th>
@@ -109,7 +109,7 @@ export default function TeacherL3() {
                     </td>
                   );
                 })}
-                <td>{r.noEvidence ? <span className="chip orange">{r.noEvidence}</span> : 0}</td>
+                <td>{r.noEvidence ? <span className="chip">{r.noEvidence}</span> : 0}</td>
                 <td>{r.opens}</td>
                 <td>
                   {r.l3?.submittedAt ? (
@@ -242,7 +242,7 @@ function PairDetail({ l3, members }: { l3: L3Pair; members: string[] }) {
                             {id}
                           </span>
                         ))}
-                        {noEvidence(m) && <span className="chip orange">근거 없음</span>}
+                        {noEvidence(m) && <span className="chip">사료 인용 없음</span>}
                         {m.refused && <span className="chip gray">답 거절</span>}
                         {(m.unknownCards ?? []).length > 0 && <span className="chip orange">확인 안 된 번호: {m.unknownCards!.join(", ")}</span>}
                       </div>
