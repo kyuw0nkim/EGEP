@@ -15,14 +15,14 @@ export async function requireTeacher(): Promise<NextResponse | null> {
   return null;
 }
 
-/** 1·2차시는 한 시간에 함께 진행한다. 교사가 1을 열면 1·2차시가 모두 열린다. */
+/** 1, 2차시는 한 시간에 함께 진행한다. 교사가 1을 열면 1, 2차시가 모두 열린다. */
 export function lessonOpen(active: number, n: number) {
   return active === n || (active === 1 && n === 2);
 }
 
 /** 학생의 반에서 해당 차시가 진행 중일 때만 입력을 받는다. */
-export function requireActiveLesson(s: Student, n: number): NextResponse | null {
-  const active = classSettings(getDb(), s.cls).activeLesson;
+export async function requireActiveLesson(s: Student, n: number): Promise<NextResponse | null> {
+  const active = classSettings(await getDb(), s.cls).activeLesson;
   if (!lessonOpen(active, n)) {
     return jsonError(
       active === 0

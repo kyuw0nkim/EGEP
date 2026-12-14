@@ -1,26 +1,26 @@
 "use client";
 
 import { Stat } from "@/components/Stat";
-import { useTeacher } from "@/components/TeacherContext";
+import { useReopen, useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
-import { teacherUpdate } from "@/lib/teacherApi";
 
 /** 2차시 배경지식 확인 응답 */
 export default function TeacherL2() {
-  const { state, reload } = useTeacher();
+  const { state } = useTeacher();
+  const reopen = useReopen();
   const submitted = state.students.filter((s) => state.l2[s.code]?.submittedAt).length;
   return (
     <>
-      <p className="t-kicker">LESSON 02 · TEACHER VIEW</p>
+      <p className="t-kicker">LESSON 02 TEACHER VIEW</p>
       <h1 className="t-title">배경지식 확인</h1>
-      <p className="t-lead">교과서 수업 뒤 학생이 제2차 세계대전의 배경·전개·결과를 정리한 내용입니다. 문항은 수업 설정에서 바꿀 수 있습니다.</p>
+      <p className="t-lead">교과서 수업 뒤 학생이 제2차 세계대전의 배경, 전개, 결과를 정리한 내용입니다. 문항은 수업 설정에서 바꿀 수 있습니다.</p>
       <div className="t-stats">
         <Stat label="전체 학생" value={state.students.length} />
         <Stat label="제출" value={`${submitted}/${state.students.length}`} />
         <Stat label="문항 수" value={state.l2Questions.length} />
         <Stat label="미제출" value={state.students.length - submitted} />
       </div>
-      <div style={{ overflowX: "auto" }}>
+      <div className="t-table-wrap">
         <table className="t-table">
           <thead>
             <tr>
@@ -51,10 +51,8 @@ export default function TeacherL2() {
                         <button
                           className="t-btn small"
                           style={{ marginTop: 6 }}
-                          onClick={async () => {
-                            await teacherUpdate({ action: "reopen", kind: "l2", id: s.code });
-                            await reload();
-                          }}
+                          aria-label={`${s.code} 학생 응답 다시 열기`}
+                          onClick={() => void reopen("l2", s.code, `${s.code} 학생`, "2차시 응답의")}
                         >
                           다시 열기
                         </button>

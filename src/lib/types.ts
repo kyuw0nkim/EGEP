@@ -5,7 +5,7 @@ export const EXPERT_IDS: ExpertId[] = ["politics", "economy", "society"];
 export type LessonNo = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface Student {
-  code: string; // 학번(학년·반·번호), 예: 2101
+  code: string; // 학번(학년, 반, 번호), 예: 2101
   cls: string; // 반 id, 예: "1"
   pair: string; // 2인 조 id (반 안에서 유일하도록 반 번호를 붙임), 예: "1-01"
 }
@@ -44,7 +44,7 @@ export interface Settings {
 
 /** 반마다 따로 진행하는 설정 */
 export interface ClassSettings {
-  /** 1이면 1·2차시를 한 시간에 함께 연다 */
+  /** 1이면 1, 2차시를 한 시간에 함께 연다 */
   activeLesson: LessonNo;
   /** 4차시 설명문 게시판을 학생에게 공개 */
   boardPublished: boolean;

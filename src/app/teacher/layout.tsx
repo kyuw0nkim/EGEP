@@ -4,17 +4,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { TeacherCtx, type TeacherState } from "@/components/TeacherContext";
-import { api, usePolling } from "@/lib/client";
+import { api, useDocumentTitle, usePolling } from "@/lib/client";
 import { LESSON_TITLES } from "@/lib/constants";
 import { setTeacherClass } from "@/lib/teacherApi";
 import { Icon } from "@/components/Icon";
+import { OfflineBanner } from "@/components/Status";
 
 const NAV = [
   { href: "/teacher", label: "수업 설정" },
-  { href: "/teacher/l1", label: "1차시 · 사전 글쓰기" },
-  { href: "/teacher/l2", label: "2차시 · 배경지식 확인" },
-  { href: "/teacher/l4", label: "4차시 · 설명문 게시판" },
-  { href: "/teacher/l5", label: "5차시 · 관점 변화 분석" },
+  { href: "/teacher/l1", label: "1차시 사전 글쓰기" },
+  { href: "/teacher/l2", label: "2차시 배경지식 확인" },
+  { href: "/teacher/l4", label: "4차시 설명문 게시판" },
+  { href: "/teacher/l5", label: "5차시 관점 변화 분석" },
   { href: "/teacher/export", label: "데이터 내보내기" },
 ];
 
@@ -32,12 +33,17 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     localStorage.setItem("hl_teacher_cls", cls);
   }, [cls]);
   const { data, error, reload } = usePolling<TeacherState>(`/api/teacher/state?cls=${cls}`, 5000);
+  const current = NAV.find((n) => n.href === pathname)?.label ?? "";
+  useDocumentTitle(current ? `${current} - 교사` : "교사");
 
   if (error?.status === 401) return <TeacherLogin onDone={reload} />;
-  if (!data) return <div className="t-login">불러오는 중…</div>;
+  if (!data)
+    return (
+      <div className="t-login" role="status" aria-live="polite">
+        {error ? "서버에 연결할 수 없습니다. 다시 시도하는 중…" : "불러오는 중…"}
+      </div>
+    );
   const ready = data.cls === cls;
-
-  const current = NAV.find((n) => n.href === pathname)?.label ?? "";
 
   async function logout() {
     await api("/api/auth/logout", {});
@@ -46,6 +52,9 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
   return (
     <TeacherCtx.Provider value={{ state: data, reload }}>
+      <a className="skip-link" href="#main">
+        본문으로 건너뛰기
+      </a>
       <div className="t-layout">
         <aside className="t-side">
           <div className="t-logo">
@@ -66,38 +75,46 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                 aria-checked={cls === c.id}
                 className={`t-class${cls === c.id ? " active" : ""}`}
                 onClick={() => setCls(c.id)}
-                title={`${c.name} · ${LESSON_TITLES[c.activeLesson]}`}
+                title={`${c.name}, ${LESSON_TITLES[c.activeLesson]}`}
               >
                 {c.id}반
-                <small>{c.activeLesson === 0 ? "대기" : c.activeLesson === 1 ? "1·2" : c.activeLesson}</small>
+                <small>{c.activeLesson === 0 ? "대기" : c.activeLesson === 1 ? "1, 2" : c.activeLesson}</small>
               </button>
             ))}
           </div>
-          <h6>수업 운영</h6>
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className={`t-nav${pathname === n.href ? " active" : ""}`}>
-              {n.label}
-            </Link>
-          ))}
+          <nav aria-label="교사 메뉴" className="t-navlist">
+            <h6>수업 운영</h6>
+            {NAV.map((n) => (
+              <Link key={n.href} href={n.href} className="t-nav" aria-current={pathname === n.href ? "page" : undefined}>
+                {n.label}
+              </Link>
+            ))}
+          </nav>
           <div className="t-spacer" />
-          <button className="t-nav" style={{ background: "none", border: "none", textAlign: "left" }} onClick={logout}>
+          <button className="t-nav" onClick={logout}>
             로그아웃
           </button>
         </aside>
-        <main className="t-main">
-          <div className="t-top">
+        <div className="t-main">
+          <OfflineBanner teacher />
+          {error && error.status !== 401 && (
+            <div className="offline-banner t" role="alert">
+              서버와 연결이 불안정합니다. 지금 보이는 내용이 최신이 아닐 수 있어요. 다시 연결을 시도하는 중…
+            </div>
+          )}
+          <header className="t-top">
             <span>
               {data.classes.find((c) => c.id === data.cls)?.name} / <strong>{current}</strong>
             </span>
-            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               {data.aiMode === "mock" && <span className="chip orange">AI 시연 응답 모드</span>}
               <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
             </span>
-          </div>
-          <div className="t-content" key={data.cls}>
+          </header>
+          <main className="t-content" id="main" tabIndex={-1} key={data.cls}>
             {ready ? children : <p className="t-lead">불러오는 중…</p>}
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </TeacherCtx.Provider>
   );
@@ -106,36 +123,53 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 function TeacherLogin({ onDone }: { onDone: () => Promise<void> }) {
   const [passcode, setPasscode] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setBusy(true);
+    setError("");
     try {
       await api("/api/auth/teacher", { passcode });
       await onDone();
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
   return (
-    <div className="t-login">
-      <form className="t-card" onSubmit={submit}>
+    <main className="t-login">
+      <form className="t-card" onSubmit={submit} noValidate>
         <p className="t-kicker">HISTORY LAB</p>
         <h1 className="t-title" style={{ fontSize: 22 }}>
           교사용 대시보드
         </h1>
-        <input
-          className="t-input"
-          type="password"
-          placeholder="교사 비밀번호"
-          value={passcode}
-          onChange={(e) => setPasscode(e.target.value)}
-          autoFocus
-        />
-        <button className="t-btn primary">로그인</button>
-        {error && <p style={{ color: "var(--t-danger)", margin: 0 }}>{error}</p>}
+        <label className="t-field" style={{ marginBottom: 0 }}>
+          <span>교사 비밀번호</span>
+          <input
+            className="t-input"
+            type="password"
+            value={passcode}
+            onChange={(e) => {
+              setPasscode(e.target.value);
+              if (error) setError("");
+            }}
+            autoComplete="current-password"
+            autoFocus
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "t-login-error" : undefined}
+          />
+        </label>
+        <button className="t-btn primary" disabled={busy || !passcode}>
+          {busy ? "확인하는 중…" : "로그인"}
+        </button>
+        <p id="t-login-error" className="t-msg error" role="alert" hidden={!error} style={{ margin: 0 }}>
+          {error}
+        </p>
         <Link href="/" style={{ fontSize: 13, color: "var(--t-muted)" }}>
           학생 화면으로
         </Link>
       </form>
-    </div>
+    </main>
   );
 }

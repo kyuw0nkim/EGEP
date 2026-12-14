@@ -1,18 +1,18 @@
 import { NextResponse } from "next/server";
 import { requireTeacher } from "@/lib/api";
 import { aiMode } from "@/lib/ai";
-import { classSettings, getDb } from "@/lib/db";
+import { classSettings, countEvents, getDb } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 const pick = <T,>(rec: Record<string, T>, keys: Set<string>) =>
   Object.fromEntries(Object.entries(rec).filter(([k]) => keys.has(k))) as Record<string, T>;
 
-/** 교사 화면용 상태. ?cls=1 로 고른 반의 학생·조·기록만 돌려준다. */
+/** 교사 화면용 상태. ?cls=1 로 고른 반의 학생, 조, 기록만 돌려준다. */
 export async function GET(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
-  const db = getDb();
+  const db = await getDb();
   const asked = new URL(req.url).searchParams.get("cls") ?? "";
   const cls = db.classes.some((c) => c.id === asked) ? asked : (db.classes[0]?.id ?? "1");
 
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
     l5Individual: pick(db.l5Individual, codes),
     l5Arguments: pick(db.l5Arguments, codes),
     reviews: pick(db.reviews, codes),
-    eventCount: db.events.length,
+    eventCount: await countEvents(),
     aiMode: aiMode(),
   });
 }

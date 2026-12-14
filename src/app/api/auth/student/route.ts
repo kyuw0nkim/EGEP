@@ -6,9 +6,9 @@ import { readJson, str } from "@/lib/api";
 export async function POST(req: Request) {
   const body = await readJson(req);
   const code = str(body.code, 20).trim().toUpperCase();
-  const student = findStudent(getDb(), code);
+  const student = findStudent(await getDb(), code);
   if (!student) return jsonError("등록되지 않은 학번입니다. 학번 네 자리를 다시 확인해 주세요.", 404);
-  mutate((db) => logEvent(db, student.code, "login"));
+  await mutate((db) => logEvent(db, student.code, "login"));
   const res = NextResponse.json({ ok: true, code: student.code });
   setStudentCookie(res, student.code);
   return res;

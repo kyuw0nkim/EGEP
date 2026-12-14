@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const db = getDb();
+  const db = await getDb();
   if (!classSettings(db, s.cls).boardPublished) return jsonError("아직 게시판이 공개되지 않았습니다.", 403);
   const posts = db.pairs
     .filter((p) => p.cls === s.cls)

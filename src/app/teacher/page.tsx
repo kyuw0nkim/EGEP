@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTeacher } from "@/components/TeacherContext";
+import { useConfirm } from "@/components/Feedback";
 import { EXPERTS, LESSON_TITLES, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
 import { EXPERT_IDS, type ExpertId, type LessonNo, type Source } from "@/lib/types";
@@ -10,6 +11,7 @@ import { EXPERT_IDS, type ExpertId, type LessonNo, type Source } from "@/lib/typ
 export default function TeacherSetup() {
   const { state, reload } = useTeacher();
   const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
+  const confirm = useConfirm();
   const [msg, setMsg] = useState<{ key: string; text: string; error?: boolean } | null>(null);
 
   async function run(key: string, body: Record<string, unknown>, ok = "저장했습니다.") {
@@ -22,21 +24,37 @@ export default function TeacherSetup() {
     }
   }
   const note = (key: string) =>
-    msg?.key === key ? <span style={{ fontSize: 13, color: msg.error ? "var(--t-danger)" : "var(--t-ok)" }}>{msg.text}</span> : null;
+    msg?.key === key ? (
+      <span className={`t-msg ${msg.error ? "error" : "ok"}`} role={msg.error ? "alert" : "status"}>
+        {msg.text}
+      </span>
+    ) : null;
 
   return (
     <>
-      <p className="t-kicker">SETUP · TEACHER VIEW</p>
+      <p className="t-kicker">SETUP TEACHER VIEW</p>
       <h1 className="t-title">수업 설정</h1>
-      <p className="t-lead">학생 화면에 열 차시를 고르고, 명단·사료·문항을 준비합니다.</p>
+      <p className="t-lead">학생 화면에 열 차시를 고르고, 명단, 사료, 문항을 준비합니다.</p>
 
-      <section className="t-card">
-        <h3 style={{ marginTop: 0 }}>{className} 학생 화면에 열 차시</h3>
-        <div className="t-toolbar">
+      <nav className="t-jump" aria-label="이 화면의 구역">
+        <a href="#sec-lesson">진행 차시</a>
+        <a href="#sec-roster">학급 명단</a>
+        <a href="#sec-l3">3차시 기록</a>
+        <a href="#sec-sources">사료</a>
+        <a href="#sec-lists">요인, 문항</a>
+        <a href="#sec-case">5차시 사례 자료</a>
+        <a href="#sec-l4">4차시 설정</a>
+        <a href="#sec-reset">초기화</a>
+      </nav>
+
+      <section className="t-card t-section" id="sec-lesson" aria-labelledby="h-lesson">
+        <h2 id="h-lesson" style={{ marginTop: 0 }}>{className} 학생 화면에 열 차시</h2>
+        <div className="t-toolbar" role="group" aria-label="학생 화면에 열 차시">
           {([0, 1, 3, 4, 5] as LessonNo[]).map((n) => (
             <button
               key={n}
               className={`t-btn${state.settings.activeLesson === n ? " primary" : ""}`}
+              aria-pressed={state.settings.activeLesson === n}
               onClick={() => run("lesson", { action: "settings", patch: { activeLesson: n } }, `${className}에 ${LESSON_TITLES[n]}을(를) 열었습니다.`)}
             >
               {LESSON_TITLES[n]}
@@ -44,8 +62,8 @@ export default function TeacherSetup() {
           ))}
           {note("lesson")}
         </div>
-        <p style={{ fontSize: 13, color: "var(--t-muted)", margin: 0 }}>
-          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1·2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
+        <p className="t-help" style={{ marginBottom: 0 }}>
+          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1, 2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
         </p>
         <div className="t-pills" style={{ marginTop: 12 }}>
           {state.classes.map((c) => (
@@ -60,10 +78,10 @@ export default function TeacherSetup() {
       <L3Records run={run} note={note} />
       <Sources run={run} note={note} />
 
-      <div className="t-grid2 t-section">
+      <div className="t-grid2 t-section" id="sec-lists">
         <TextListCard
           title="4차시 원인 요인 목록"
-          help="한 줄에 '범주,요인'. 범주는 정치·경제·사회문화 중 하나입니다. 원인 연결 단계의 선택지와 게시판 관점 태그에 쓰입니다."
+          help="한 줄에 '범주,요인'. 범주는 정치, 경제, 사회문화 중 하나입니다. 원인 연결 단계의 선택지와 게시판 관점 태그에 쓰입니다."
           initial={state.factors.map((f) => `${EXPERTS[f.category].label},${f.label}`).join("\n")}
           onSave={(text) => run("factors", { action: "factors", text })}
           note={note("factors")}
@@ -79,10 +97,10 @@ export default function TeacherSetup() {
 
       <CaseMaterial run={run} note={note} />
 
-      <section className="t-card t-section">
-        <h3 style={{ marginTop: 0 }}>4차시 설정 (모든 반 공통)</h3>
+      <section className="t-card t-section" id="sec-l4" aria-labelledby="h-l4">
+        <h2 id="h-l4" style={{ marginTop: 0 }}>4차시 설정 (모든 반 공통)</h2>
         <label className="t-switch">
-          전문가별 최대 질문 수
+          전문가별 최대 질문 수 (1~20)
           <input
             className="t-input"
             type="number"
@@ -90,20 +108,38 @@ export default function TeacherSetup() {
             max={20}
             style={{ width: 80 }}
             defaultValue={state.settings.l4MaxTurns}
-            onBlur={(e) => run("turns", { action: "settings", patch: { l4MaxTurns: Number(e.target.value) } })}
+            onBlur={(e) => {
+              const n = Math.round(Number(e.target.value));
+              if (!Number.isFinite(n) || n < 1 || n > 20) {
+                e.target.value = String(state.settings.l4MaxTurns);
+                setMsg({ key: "turns", text: "1에서 20 사이의 숫자를 입력해 주세요.", error: true });
+                return;
+              }
+              if (n !== state.settings.l4MaxTurns) void run("turns", { action: "settings", patch: { l4MaxTurns: n } });
+            }}
           />
         </label>{" "}
         {note("turns")}
       </section>
 
-      <section className="t-card t-section" style={{ borderColor: "var(--t-danger-line)" }}>
-        <h3 style={{ marginTop: 0 }}>전체 초기화</h3>
-        <p style={{ fontSize: 14, color: "var(--t-muted)" }}>다섯 반의 모든 학생 기록과 설정을 지우고 처음 상태(1~5반, 반마다 26명)로 돌립니다. 먼저 데이터를 내려받아 두세요.</p>
+      <section className="t-card t-section" id="sec-reset" aria-labelledby="h-reset" style={{ borderColor: "var(--t-danger-line)" }}>
+        <h2 id="h-reset" style={{ marginTop: 0 }}>전체 초기화</h2>
+        <p className="t-help">다섯 반의 모든 학생 기록과 설정을 지우고 처음 상태(1~5반, 반마다 26명)로 돌립니다. 먼저 <a href="/teacher/export">데이터 내보내기</a>에서 백업을 받아 두세요.</p>
         <button
           className="t-btn danger"
-          onClick={() => {
-            const typed = prompt("모든 데이터를 지웁니다. 계속하려면 RESET을 입력하세요.");
-            if (typed === "RESET") void run("reset", { action: "reset", confirm: "RESET" }, "초기화했습니다.");
+          onClick={async () => {
+            const ok = await confirm({
+              title: "모든 데이터를 지울까요?",
+              body: (
+                <>
+                  <p>학생 기록, 명단, 사료, 설정이 모두 지워지고 처음 상태로 돌아갑니다. 되돌릴 수 없습니다.</p>
+                </>
+              ),
+              tone: "danger",
+              requireText: "RESET",
+              confirmLabel: "모두 지우기",
+            });
+            if (ok) void run("reset", { action: "reset", confirm: "RESET" }, "초기화했습니다.");
           }}
         >
           모든 데이터 초기화
@@ -119,20 +155,21 @@ type Note = (key: string) => React.ReactNode;
 
 function Roster({ run, note }: { run: Run; note: Note }) {
   const { state } = useTeacher();
+  const confirm = useConfirm();
   const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
   const [text, setText] = useState(() =>
     state.students.map((s) => `${s.code},${shortId(s.pair)}`).join("\n"),
   );
   const [count, setCount] = useState(26);
   return (
-    <section className="t-card t-section">
-      <h3 style={{ marginTop: 0 }}>{className} 명단 ({state.students.length}명)</h3>
+    <section className="t-card t-section" id="sec-roster" aria-labelledby="h-roster">
+      <h2 id="h-roster" style={{ marginTop: 0 }}>{className} 명단 ({state.students.length}명)</h2>
       <div className="t-grid2">
         <div>
-          <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
-            한 줄에 &lsquo;학번,조&rsquo; (예: 2101,01). 학번은 학교에서 쓰는 학년·반·번호 네 자리입니다. 같은 조 두 명은 3·4차시에 함께 탐구하고, 1·2차시와 5차시는 각자 활동합니다. 결석생이 있으면 조를 여기서 바꿔 주세요.
+          <p className="t-help">
+            한 줄에 &lsquo;학번,조&rsquo; (예: 2101,01). 학번은 학년, 반, 번호를 이어 쓴 네 자리입니다. 같은 조 두 명은 3, 4차시에 함께 탐구하고, 1, 2차시와 5차시는 각자 활동합니다. 결석생이 있으면 조를 여기서 바꿔 주세요.
           </p>
-          <textarea className="t-textarea" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="t-textarea" aria-label="학급 명단 (학번,조)" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="t-toolbar" style={{ marginTop: 8 }}>
             <button className="t-btn primary" onClick={() => run("roster", { action: "roster", text })}>
               명단 저장
@@ -141,10 +178,13 @@ function Roster({ run, note }: { run: Run; note: Note }) {
             <input className="t-input" type="number" min={2} max={40} style={{ width: 70 }} value={count} onChange={(e) => setCount(Number(e.target.value))} aria-label="학생 수" />
             <button
               className="t-btn"
-              onClick={() => {
-                if (confirm(`${className} 명단을 ${count}명 기본 구성(번호 순서 2인 조)으로 다시 만듭니다. 계속할까요?`)) {
-                  void run("roster", { action: "rosterDefault", count }, "기본 구성으로 다시 만들었습니다.");
-                }
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `${className} 명단을 다시 만들까요?`,
+                  body: <p>{count}명을 번호 순서대로 2인 조로 묶습니다. 지금 명단은 바뀝니다.</p>,
+                  confirmLabel: "다시 만들기",
+                });
+                if (ok) void run("roster", { action: "rosterDefault", count }, "기본 구성으로 다시 만들었습니다.");
               }}
             >
               명으로 다시 만들기
@@ -152,7 +192,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
             {note("roster")}
           </div>
         </div>
-        <div>
+        <div className="t-table-wrap" style={{ alignSelf: "start" }}>
           <table className="t-table">
             <thead>
               <tr>
@@ -193,8 +233,8 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
   }
 
   return (
-    <section className="t-card t-section">
-      <h3 style={{ marginTop: 0 }}>3차시 기록 (4차시에서 불러오는 내용)</h3>
+    <section className="t-card t-section" id="sec-l3" aria-labelledby="h-l3">
+      <h2 id="h-l3" style={{ marginTop: 0 }}>3차시 기록 (4차시에서 불러오는 내용)</h2>
       <div className="t-note t-warn">
         3차시 화면은 아직 개발 전입니다. 4차시 &lsquo;이어가기&rsquo;와 &lsquo;관점 비교&rsquo;는 조별 공동 첫 생각과 전문가별 한 줄 정리를 불러오므로, 지금은 시연 기록({demoCount}개 조)이 들어 있습니다. 실제 수업에서는 시연 기록을 지우고 조별로 직접 입력하거나 3차시 개발 후 자동으로 채웁니다.
       </div>
@@ -207,6 +247,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
         </button>
         {note("l3")}
       </div>
+      <div className="t-table-wrap">
       <table className="t-table">
         <thead>
           <tr>
@@ -215,7 +256,9 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
             {EXPERT_IDS.map((e) => (
               <th key={e}>{EXPERTS[e].label} 정리</th>
             ))}
-            <th style={{ width: 70 }} />
+            <th style={{ width: 70 }}>
+              <span className="sr-only">입력</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -233,7 +276,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
                   </td>
                 ))}
                 <td>
-                  <button className="t-btn small" onClick={() => open(p.id)}>
+                  <button className="t-btn small" onClick={() => open(p.id)} aria-label={`${p.id}조 3차시 기록 입력`}>
                     입력
                   </button>
                 </td>
@@ -242,9 +285,10 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
           })}
         </tbody>
       </table>
+      </div>
       {editing && (
         <div className="t-card" style={{ marginTop: 12, background: "var(--t-subtle)" }}>
-          <h4 style={{ marginTop: 0 }}>{shortId(editing)}조 3차시 기록</h4>
+          <h3 style={{ marginTop: 0, fontSize: 15 }}>{shortId(editing)}조 3차시 기록</h3>
           <label className="t-field">
             <span>공동 첫 생각</span>
             <textarea className="t-textarea" style={{ minHeight: 60 }} value={form.firstThought} onChange={(e) => setForm({ ...form, firstThought: e.target.value })} />
@@ -284,17 +328,17 @@ function Sources({ run, note }: { run: Run; note: Note }) {
   const [list, setList] = useState<Source[]>(() => state.sources.map((s) => ({ ...s })));
   const update = (i: number, patch: Partial<Source>) => setList((l) => l.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   return (
-    <section className="t-card t-section">
-      <h3 style={{ marginTop: 0 }}>사료 목록</h3>
-      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
+    <section className="t-card t-section" id="sec-sources" aria-labelledby="h-sources">
+      <h2 id="h-sources" style={{ marginTop: 0 }}>사료 목록</h2>
+      <p className="t-help">
         전문가 에이전트는 연결된 사료만 근거로 들고, 사료 번호를 밝혀 답합니다. 원문을 비워 두면 제목만 참고하고 내용을 지어내지 않도록 했습니다. &lsquo;공통&rsquo;은 세 전문가 모두 씁니다.
       </p>
       {list.map((s, i) => (
         <div key={i} className="t-card" style={{ marginBottom: 10, background: "var(--t-subtle)" }}>
           <div className="t-toolbar">
-            <input className="t-input" style={{ width: 90 }} placeholder="P-01" value={s.id} onChange={(e) => update(i, { id: e.target.value })} />
-            <input className="t-input" style={{ flex: 1, minWidth: 200 }} placeholder="사료 제목" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
-            <select className="t-select" value={s.expert} onChange={(e) => update(i, { expert: e.target.value as ExpertId | "" })}>
+            <input className="t-input" style={{ width: 90 }} aria-label={`사료 ${i + 1} 번호`} placeholder="P-01" value={s.id} onChange={(e) => update(i, { id: e.target.value })} />
+            <input className="t-input" style={{ flex: 1, minWidth: 200 }} aria-label={`사료 ${i + 1} 제목`} placeholder="사료 제목" value={s.title} onChange={(e) => update(i, { title: e.target.value })} />
+            <select className="t-select" aria-label={`사료 ${i + 1} 연결 전문가`} value={s.expert} onChange={(e) => update(i, { expert: e.target.value as ExpertId | "" })}>
               <option value="">공통</option>
               {EXPERT_IDS.map((e) => (
                 <option key={e} value={e}>
@@ -302,12 +346,12 @@ function Sources({ run, note }: { run: Run; note: Note }) {
                 </option>
               ))}
             </select>
-            <button className="t-btn small danger" onClick={() => setList((l) => l.filter((_, j) => j !== i))}>
+            <button className="t-btn small danger" aria-label={`사료 ${i + 1} 삭제`} onClick={() => setList((l) => l.filter((_, j) => j !== i))}>
               삭제
             </button>
           </div>
-          <input className="t-input" style={{ width: "100%", marginBottom: 8 }} placeholder="출처" value={s.citation} onChange={(e) => update(i, { citation: e.target.value })} />
-          <textarea className="t-textarea" style={{ minHeight: 80 }} placeholder="사료 원문 (교사가 검토한 내용)" value={s.body} onChange={(e) => update(i, { body: e.target.value })} />
+          <input className="t-input" style={{ width: "100%", marginBottom: 8 }} aria-label={`사료 ${i + 1} 출처`} placeholder="출처" value={s.citation} onChange={(e) => update(i, { citation: e.target.value })} />
+          <textarea className="t-textarea" style={{ minHeight: 80 }} aria-label={`사료 ${i + 1} 원문`} placeholder="사료 원문 (교사가 검토한 내용)" value={s.body} onChange={(e) => update(i, { body: e.target.value })} />
         </div>
       ))}
       <div className="t-toolbar">
@@ -330,9 +374,9 @@ function TextListCard({ title, help, initial, onSave, note }: { title: string; h
   const [text, setText] = useState(initial);
   return (
     <section className="t-card">
-      <h3 style={{ marginTop: 0 }}>{title}</h3>
-      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>{help}</p>
-      <textarea className="t-textarea" style={{ minHeight: 200 }} value={text} onChange={(e) => setText(e.target.value)} />
+      <h2 style={{ marginTop: 0 }}>{title}</h2>
+      <p className="t-help">{help}</p>
+      <textarea className="t-textarea" aria-label={title} style={{ minHeight: 200 }} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="t-toolbar" style={{ marginTop: 8 }}>
         <button className="t-btn primary" onClick={() => onSave(text)}>
           저장
@@ -348,13 +392,13 @@ function CaseMaterial({ run, note }: { run: Run; note: Note }) {
   const [title, setTitle] = useState(state.caseMaterial.title);
   const [body, setBody] = useState(state.caseMaterial.body);
   return (
-    <section className="t-card t-section">
-      <h3 style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h3>
-      <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
+    <section className="t-card t-section" id="sec-case" aria-labelledby="h-case">
+      <h2 id="h-case" style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h2>
+      <p className="t-help">
         학생이 개인 사후 응답을 제출하고 교사가 사례 논증 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
       </p>
-      <input className="t-input" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <textarea className="t-textarea" style={{ minHeight: 160 }} placeholder="사례 자료 본문" value={body} onChange={(e) => setBody(e.target.value)} />
+      <input className="t-input" aria-label="사례 자료 제목" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <textarea className="t-textarea" aria-label="사례 자료 본문" style={{ minHeight: 160 }} placeholder="사례 자료 본문" value={body} onChange={(e) => setBody(e.target.value)} />
       <div className="t-toolbar" style={{ marginTop: 8 }}>
         <button className="t-btn primary" onClick={() => run("case", { action: "case", title, body })}>
           자료 저장

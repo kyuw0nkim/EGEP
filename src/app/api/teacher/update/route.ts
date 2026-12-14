@@ -14,20 +14,20 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const body = await readJson<Record<string, unknown>>(req);
   const action = str(body.action, 30);
-  const db0 = getDb();
+  const db0 = await getDb();
   const cls = db0.classes.some((c) => c.id === str(body.cls, 5)) ? str(body.cls, 5) : "";
   const needsClass = ["settings", "roster", "rosterDefault", "l3"];
   if (needsClass.includes(action) && !cls) return jsonError("반을 먼저 골라 주세요.");
 
   switch (action) {
     case "settings": {
-      // 차시 열기·게시판 공개·5차시 단계는 반마다, 질문 수와 1차시 응답 보여주기는 모든 반 공통
+      // 차시 열기, 게시판 공개, 5차시 단계는 반마다, 질문 수와 1차시 응답 보여주기는 모든 반 공통
       const patch = (body.patch ?? {}) as Partial<Settings & ClassSettings>;
-      mutate((db) => {
+      await mutate((db) => {
         const s = db.settings;
         const c = classSettings(db, cls);
         if (patch.activeLesson !== undefined && [0, 1, 2, 3, 4, 5].includes(Number(patch.activeLesson))) {
-          // 1·2차시는 한 시간에 함께 진행하므로 2를 받으면 1로 연다.
+          // 1, 2차시는 한 시간에 함께 진행하므로 2를 받으면 1로 연다.
           const n = Number(patch.activeLesson) as LessonNo;
           c.activeLesson = n === 2 ? 1 : n;
         }
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
         pairs.set(pairId, { id: pairId, cls });
       }
       if (!students.length) return jsonError("명단이 비어 있습니다.");
-      mutate((db) => {
+      await mutate((db) => {
         db.students = [...db.students.filter((s) => s.cls !== cls), ...students];
         db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...[...pairs.values()].sort((x, y) => x.id.localeCompare(y.id))];
         logEvent(db, "teacher", "roster", { cls, students: students.length });
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
       // 고른 반을 학번 순서 기본 구성(n명)으로 다시 만든다.
       const count = Math.min(40, Math.max(2, Number(body.count) || 26));
       const r = classRoster(cls, count);
-      mutate((db) => {
+      await mutate((db) => {
         db.students = [...db.students.filter((s) => s.cls !== cls), ...r.students];
         db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...r.pairs];
         logEvent(db, "teacher", "rosterDefault", { cls, count });
@@ -89,14 +89,14 @@ export async function POST(req: Request) {
           body: str(raw.body, 20000),
         });
       }
-      mutate((db) => {
+      await mutate((db) => {
         db.sources = sources;
         logEvent(db, "teacher", "sources", { count: sources.length });
       });
       break;
     }
     case "case": {
-      mutate((db) => {
+      await mutate((db) => {
         db.caseMaterial = { title: str(body.title, 300) || "중동 분쟁 사례 자료", body: str(body.body, 50000) };
         logEvent(db, "teacher", "caseMaterial");
       });
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
     case "l2Questions": {
       const lines = str(body.text, 10000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       if (!lines.length) return jsonError("문항을 한 개 이상 입력해 주세요.");
-      mutate((db) => {
+      await mutate((db) => {
         db.l2Questions = lines.map((text, i) => ({ id: `q${i + 1}`, text }));
         logEvent(db, "teacher", "l2Questions", { count: lines.length });
       });
@@ -114,16 +114,17 @@ export async function POST(req: Request) {
     case "factors": {
       // 한 줄에 "범주,요인"  예: 경제,대공황과 경제 위기
       const lines = str(body.text, 10000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const current = await getDb();
       const factors: Factor[] = [];
       for (const [i, line] of lines.entries()) {
         const idx = line.search(/[,\t]/);
         const cat = CATEGORY_WORDS[line.slice(0, idx).trim()];
         const label = line.slice(idx + 1).trim();
         if (idx < 0 || !cat || !label) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (정치/경제/사회문화,요인)`);
-        const existing = getDb().factors.find((f) => f.label === label);
+        const existing = current.factors.find((f) => f.label === label);
         factors.push({ id: existing?.id ?? `f-${i + 1}-${Date.now().toString(36)}`, label, category: cat });
       }
-      mutate((db) => {
+      await mutate((db) => {
         db.factors = factors;
         logEvent(db, "teacher", "factors", { count: factors.length });
       });
@@ -131,7 +132,7 @@ export async function POST(req: Request) {
     }
     case "l3": {
       const op = str(body.op, 20);
-      mutate((db) => {
+      await mutate((db) => {
         const inClass = new Set(db.pairs.filter((p) => p.cls === cls).map((p) => p.id));
         if (op === "clearDemo") {
           for (const [k, v] of Object.entries(db.l3)) if (v.demo && inClass.has(k)) delete db.l3[k];
@@ -157,7 +158,7 @@ export async function POST(req: Request) {
     case "review": {
       const code = str(body.code, 20);
       const checksRaw = (body.checks ?? {}) as Record<string, unknown>;
-      mutate((db) => {
+      await mutate((db) => {
         db.reviews[code] = {
           checks: {
             newPerspective: !!checksRaw.newPerspective,
@@ -175,7 +176,7 @@ export async function POST(req: Request) {
       // 학생이 제출한 것을 다시 고칠 수 있게 연다 (기록은 남김)
       const kind = str(body.kind, 10);
       const id = str(body.id, 20);
-      mutate((db) => {
+      await mutate((db) => {
         if (kind === "l1" && db.l1[id]) delete db.l1[id].submittedAt;
         if (kind === "l2" && db.l2[id]) delete db.l2[id].submittedAt;
         if (kind === "l4" && db.l4[id]) delete db.l4[id].submittedAt;
@@ -187,7 +188,7 @@ export async function POST(req: Request) {
     }
     case "reset": {
       if (body.confirm !== "RESET") return jsonError("확인 문구가 맞지 않습니다.");
-      replaceDb(createSeed());
+      await replaceDb(createSeed());
       break;
     }
     default:
