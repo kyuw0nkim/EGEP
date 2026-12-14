@@ -121,7 +121,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
   const { state } = useTeacher();
   const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
   const [text, setText] = useState(() =>
-    state.students.map((s) => `${s.code},${shortId(s.pair)},${shortId(state.pairs.find((p) => p.id === s.pair)?.team ?? "")}`).join("\n"),
+    state.students.map((s) => `${s.code},${shortId(s.pair)}`).join("\n"),
   );
   const [count, setCount] = useState(26);
   return (
@@ -130,7 +130,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
       <div className="t-grid2">
         <div>
           <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
-            한 줄에 &lsquo;학번,조,팀&rsquo; (예: 2101,01,A). 학번은 학교에서 쓰는 학년·반·번호 네 자리입니다. 같은 조 두 명은 3·4차시에 함께 탐구하고, 같은 팀의 조들은 5차시에 4인 집단이 됩니다. 결석생이 있으면 조와 팀을 여기서 바꿔 주세요.
+            한 줄에 &lsquo;학번,조&rsquo; (예: 2101,01). 학번은 학교에서 쓰는 학년·반·번호 네 자리입니다. 같은 조 두 명은 3·4차시에 함께 탐구하고, 1·2차시와 5차시는 각자 활동합니다. 결석생이 있으면 조를 여기서 바꿔 주세요.
           </p>
           <textarea className="t-textarea" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="t-toolbar" style={{ marginTop: 8 }}>
@@ -142,7 +142,7 @@ function Roster({ run, note }: { run: Run; note: Note }) {
             <button
               className="t-btn"
               onClick={() => {
-                if (confirm(`${className} 명단을 ${count}명 기본 구성(번호 순서 2인 조, 두 조씩 한 팀)으로 다시 만듭니다. 계속할까요?`)) {
+                if (confirm(`${className} 명단을 ${count}명 기본 구성(번호 순서 2인 조)으로 다시 만듭니다. 계속할까요?`)) {
                   void run("roster", { action: "rosterDefault", count }, "기본 구성으로 다시 만들었습니다.");
                 }
               }}
@@ -156,7 +156,6 @@ function Roster({ run, note }: { run: Run; note: Note }) {
           <table className="t-table">
             <thead>
               <tr>
-                <th>팀</th>
                 <th>조</th>
                 <th>학생</th>
               </tr>
@@ -164,7 +163,6 @@ function Roster({ run, note }: { run: Run; note: Note }) {
             <tbody>
               {state.pairs.map((p) => (
                 <tr key={p.id}>
-                  <td>{shortId(p.team)}팀</td>
                   <td>{shortId(p.id)}조</td>
                   <td>
                     {state.students
@@ -353,7 +351,7 @@ function CaseMaterial({ run, note }: { run: Run; note: Note }) {
     <section className="t-card t-section">
       <h3 style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h3>
       <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
-        학생이 개인 사후 응답을 제출하고 교사가 협력 논증 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
+        학생이 개인 사후 응답을 제출하고 교사가 사례 논증 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
       </p>
       <input className="t-input" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea className="t-textarea" style={{ minHeight: 160 }} placeholder="사례 자료 본문" value={body} onChange={(e) => setBody(e.target.value)} />

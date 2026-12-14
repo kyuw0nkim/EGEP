@@ -10,7 +10,6 @@ export interface Me {
   className: string;
   pair: string;
   pairMembers: string[];
-  team: string;
   activeLesson: number;
 }
 

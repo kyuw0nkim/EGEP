@@ -1,4 +1,4 @@
-import type { ExpertId, ReviewCheck, TeamFieldKey } from "./types";
+import type { ExpertId, ReviewCheck, ArgumentFieldKey } from "./types";
 import type { IconName } from "@/components/Icon";
 
 /** 클라이언트와 서버가 함께 쓰는 고정 문구와 설정 */
@@ -58,19 +58,19 @@ export const L4_GUIDE = {
 
 export const L4_STEPS = ["이어가기", "관점 비교", "원인 연결", "공동 글쓰기", "Wrap-up"];
 
-export const TEAM_FIELDS: { key: TeamFieldKey; label: string; hint: string; rows: number }[] = [
+export const ARGUMENT_FIELDS: { key: ArgumentFieldKey; label: string; hint: string; rows: number }[] = [
   {
     key: "argument",
-    label: "공동 논증문",
-    hint: "이 분쟁은 왜 일어났는지, 우리 팀의 설명을 근거와 함께 써 보세요.",
+    label: "논증문",
+    hint: "이 분쟁은 왜 일어났는지, 나의 설명을 근거와 함께 써 보세요.",
     rows: 8,
   },
-  { key: "claim", label: "핵심 주장", hint: "우리 팀의 핵심 주장을 한두 문장으로 정리하세요.", rows: 2 },
-  { key: "counter", label: "검토한 다른 견해", hint: "토론에서 나온 다른 해석이나 반대 의견은 무엇이었나요?", rows: 3 },
+  { key: "claim", label: "핵심 주장", hint: "나의 핵심 주장을 한두 문장으로 정리하세요.", rows: 2 },
+  { key: "counter", label: "검토한 다른 견해", hint: "이 분쟁을 나와 다르게 설명하는 해석이나 반대 의견은 무엇일까요?", rows: 3 },
   {
     key: "response",
     label: "근거를 통한 응답",
-    hint: "그 견해에 우리는 어떤 근거로 답하나요? 의견이 하나로 모이지 않았다면 그대로 적어도 됩니다.",
+    hint: "그 견해에 나는 어떤 근거로 답하나요? 그 견해에도 일리가 있다면 그대로 인정해도 됩니다.",
     rows: 3,
   },
 ];
@@ -82,7 +82,7 @@ export const REVIEW_CHECKS: { key: ReviewCheck; label: string }[] = [
   { key: "evidence", label: "근거 제시" },
 ];
 
-/** "1-01" → "01" (반 번호를 뗀 조·팀 이름) */
+/** "1-01" → "01" (반 번호를 뗀 조 이름) */
 export function shortId(id: string) {
   return id.includes("-") ? id.slice(id.indexOf("-") + 1) : id;
 }

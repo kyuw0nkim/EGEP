@@ -3,7 +3,7 @@ import { jsonError } from "@/lib/auth";
 import { readJson, requireTeacher, str } from "@/lib/api";
 import { classSettings, getDb, logEvent, mutate, now, replaceDb } from "@/lib/db";
 import { classRoster, createSeed, demoL3 } from "@/lib/seed";
-import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student, type Team } from "@/lib/types";
+import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student } from "@/lib/types";
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
 
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
           const n = Number(patch.activeLesson) as LessonNo;
           c.activeLesson = n === 2 ? 1 : n;
         }
-        for (const k of ["boardPublished", "l5TeamOpen", "l5IndividualClosed"] as const) {
+        for (const k of ["boardPublished", "l5CaseOpen", "l5IndividualClosed"] as const) {
           if (typeof patch[k] === "boolean") c[k] = patch[k];
         }
         if (typeof patch.l5ShowPreAfterSubmit === "boolean") s.l5ShowPreAfterSubmit = patch.l5ShowPreAfterSubmit;
@@ -41,32 +41,25 @@ export async function POST(req: Request) {
       break;
     }
     case "roster": {
-      // 고른 반의 명단만 바꾼다. 한 줄에 "학번,조,팀"  예: 2101,01,A
+      // 고른 반의 명단만 바꾼다. 한 줄에 "학번,조"  예: 2101,01
       const lines = str(body.text, 20000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const students: Student[] = [];
       const pairs = new Map<string, Pair>();
-      const teams = new Map<string, Team>();
       const others = new Set(db0.students.filter((s) => s.cls !== cls).map((s) => s.code));
       for (const [i, line] of lines.entries()) {
-        const [code, pair, team] = line.split(/[,\t]/).map((x) => x?.trim() ?? "");
-        if (!code || !pair || !team) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (학번,조,팀)`);
+        const [code, pair] = line.split(/[,\t]/).map((x) => x?.trim() ?? "");
+        if (!code || !pair) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (학번,조)`);
         const c = code.toUpperCase();
         if (students.some((s) => s.code === c)) return jsonError(`학번이 겹칩니다: ${c}`);
         if (others.has(c)) return jsonError(`${c}은(는) 다른 반 명단에 있습니다.`);
         const pairId = `${cls}-${pair.padStart(2, "0")}`;
-        const teamId = `${cls}-${team.toUpperCase()}`;
-        const prev = pairs.get(pairId);
-        if (prev && prev.team !== teamId) return jsonError(`${pair}조가 서로 다른 팀에 들어 있습니다.`);
         students.push({ code: c, cls, pair: pairId });
-        pairs.set(pairId, { id: pairId, cls, team: teamId });
-        teams.set(teamId, { id: teamId, cls, name: `${team.toUpperCase()}팀` });
+        pairs.set(pairId, { id: pairId, cls });
       }
       if (!students.length) return jsonError("명단이 비어 있습니다.");
       mutate((db) => {
-        const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
         db.students = [...db.students.filter((s) => s.cls !== cls), ...students];
-        db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...[...pairs.values()].sort(byId)];
-        db.teams = [...db.teams.filter((t) => t.cls !== cls), ...[...teams.values()].sort(byId)];
+        db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...[...pairs.values()].sort((x, y) => x.id.localeCompare(y.id))];
         logEvent(db, "teacher", "roster", { cls, students: students.length });
       });
       break;
@@ -78,7 +71,6 @@ export async function POST(req: Request) {
       mutate((db) => {
         db.students = [...db.students.filter((s) => s.cls !== cls), ...r.students];
         db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...r.pairs];
-        db.teams = [...db.teams.filter((t) => t.cls !== cls), ...r.teams];
         logEvent(db, "teacher", "rosterDefault", { cls, count });
       });
       break;
@@ -188,7 +180,7 @@ export async function POST(req: Request) {
         if (kind === "l2" && db.l2[id]) delete db.l2[id].submittedAt;
         if (kind === "l4" && db.l4[id]) delete db.l4[id].submittedAt;
         if (kind === "l5i" && db.l5Individual[id]) delete db.l5Individual[id].submittedAt;
-        if (kind === "l5t" && db.l5Teams[id]) delete db.l5Teams[id].submittedAt;
+        if (kind === "l5a" && db.l5Arguments[id]) delete db.l5Arguments[id].submittedAt;
         logEvent(db, "teacher", "reopen", { kind, id });
       });
       break;

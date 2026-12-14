@@ -4,18 +4,18 @@ import { useEffect, useState } from "react";
 import { Stat } from "@/components/Stat";
 import { useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
-import { MODERN_WAR_QUESTION, REVIEW_CHECKS, TEAM_FIELDS, shortId } from "@/lib/constants";
+import { MODERN_WAR_QUESTION, REVIEW_CHECKS, ARGUMENT_FIELDS, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
 import type { ClassSettings, ReviewCheck, Settings } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
-/** T5 관점 변화 및 협력 논증 대시보드 */
+/** T5 관점 변화 및 사례 논증 대시보드 */
 export default function TeacherL5() {
   const { state, reload } = useTeacher();
-  const [tab, setTab] = useState<"individual" | "team">("individual");
+  const [tab, setTab] = useState<"individual" | "argument">("individual");
   const s = state.settings;
   const postCount = state.students.filter((st) => state.l5Individual[st.code]?.submittedAt).length;
-  const teamDone = state.teams.filter((t) => state.l5Teams[t.id]?.submittedAt).length;
+  const argDone = state.students.filter((st) => state.l5Arguments[st.code]?.submittedAt).length;
 
   async function setFlag(patch: Partial<Settings & ClassSettings>) {
     await teacherUpdate({ action: "settings", patch });
@@ -25,15 +25,15 @@ export default function TeacherL5() {
   return (
     <>
       <p className="t-kicker">LESSON 05 · TEACHER VIEW</p>
-      <h1 className="t-title">관점 변화 및 협력 논증 대시보드</h1>
+      <h1 className="t-title">관점 변화 및 사례 논증 대시보드</h1>
       <p className="t-lead">
-        1차시와 동일한 질문에 대한 <strong>개인별 응답 변화</strong>를 확인한 뒤, 4인 집단이 공동 작성한 현대 전쟁 사례 논증문을 열람합니다.
+        1차시와 동일한 질문에 대한 <strong>개인별 응답 변화</strong>를 확인한 뒤, 학생이 각자 쓴 현대 전쟁 사례 논증문을 열람합니다.
       </p>
 
       <div className="t-stats">
         <Stat label="개인 사후 응답" value={`${postCount}/${state.students.length}명`} sub="조별 공동이 아닌 개인 응답" />
         <Stat label="개인 응답 수집" value={s.l5IndividualClosed ? "마감" : "진행 중"} sub="마감 후 비교 분석" />
-        <Stat label="4인 협력 논증문" value={`${teamDone}/${state.teams.length}팀`} sub="2개 2인 조가 1팀 (남는 조는 마지막 팀에)" />
+        <Stat label="사례 논증문" value={`${argDone}/${state.students.length}명`} sub="개인 활동" />
         <Stat label="Think-aloud 기록" value="별도 수집" sub="동의 및 연구윤리 확인" />
       </div>
 
@@ -43,7 +43,7 @@ export default function TeacherL5() {
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
           <div className="d">
-            1차시: 5분 영상 시청 후 개인 글쓰기 · 5차시: 새 사례 자료 제공 및 집단 토론 <strong>이전</strong>에 개인 글쓰기
+            1차시: 5분 영상 시청 후 개인 글쓰기 · 5차시: 새 사례 자료를 보기 <strong>이전</strong>에 개인 글쓰기
           </div>
         </div>
       </div>
@@ -54,8 +54,8 @@ export default function TeacherL5() {
           <button className={`t-btn${s.l5IndividualClosed ? "" : " primary"}`} onClick={() => setFlag({ l5IndividualClosed: !s.l5IndividualClosed })}>
             {s.l5IndividualClosed ? "① 개인 응답 다시 받기" : "① 개인 응답 마감"}
           </button>
-          <button className={`t-btn${s.l5TeamOpen ? "" : " primary"}`} onClick={() => setFlag({ l5TeamOpen: !s.l5TeamOpen })}>
-            {s.l5TeamOpen ? "② 4인 협력 단계 닫기" : "② 4인 협력 단계 열기"}
+          <button className={`t-btn${s.l5CaseOpen ? "" : " primary"}`} onClick={() => setFlag({ l5CaseOpen: !s.l5CaseOpen })}>
+            {s.l5CaseOpen ? "② 사례 논증 단계 닫기" : "② 사례 논증 단계 열기"}
           </button>
           <label className="t-switch">
             <input type="checkbox" checked={s.l5ShowPreAfterSubmit} onChange={(e) => setFlag({ l5ShowPreAfterSubmit: e.target.checked })} />
@@ -63,7 +63,7 @@ export default function TeacherL5() {
           </label>
         </div>
         <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "10px 0 0" }}>
-          학생은 개인 응답을 제출해야 사례 자료와 팀 글쓰기 화면을 볼 수 있습니다. 협력 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
+          학생은 개인 응답을 제출해야 사례 자료와 논증문 화면을 볼 수 있습니다. 사례 논증 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
         </p>
       </div>
 
@@ -71,12 +71,12 @@ export default function TeacherL5() {
         <button className={tab === "individual" ? "active" : ""} onClick={() => setTab("individual")}>
           ① 개인별 사전·사후 응답
         </button>
-        <button className={tab === "team" ? "active" : ""} onClick={() => setTab("team")}>
-          ② 4인 협력 논증문
+        <button className={tab === "argument" ? "active" : ""} onClick={() => setTab("argument")}>
+          ② 개인 사례 논증문
         </button>
       </div>
 
-      {tab === "individual" ? <IndividualTab /> : <TeamTab />}
+      {tab === "individual" ? <IndividualTab /> : <ArgumentTab />}
     </>
   );
 }
@@ -205,47 +205,41 @@ function ComparePanel({ code }: { code: string }) {
   );
 }
 
-function TeamTab() {
+function ArgumentTab() {
   const { state, reload } = useTeacher();
-  const [selected, setSelected] = useState(state.teams[0]?.id ?? "");
-  const team = state.teams.find((t) => t.id === selected);
-  const st = team ? state.l5Teams[team.id] : undefined;
-  const pairsOf = (id: string) => state.pairs.filter((p) => p.team === id).map((p) => `${shortId(p.id)}조`).join(" + ");
+  const [selected, setSelected] = useState(state.students[0]?.code ?? "");
+  const st = state.l5Arguments[selected];
 
   return (
     <>
       <div className="t-note">
-        개인 사후 응답 제출이 끝난 다음, 2개의 2인 조가 합쳐져 <strong>4인 집단</strong>으로 새로운 현대 전쟁 사례에 대한 협력 논증 글쓰기를 진행합니다. 서로 다른 관점을 반드시 하나의 합의로 통일할 필요는 없습니다.
+        두 번째 생각을 제출한 학생은 새 현대 전쟁 사례 자료를 읽고 <strong>각자</strong> 논증문을 씁니다. 3·4차시에 만난 관점을 어떻게 가져다 쓰는지 개인 단위로 확인할 수 있습니다.
       </div>
-      <div className="t-stats">
-        {state.teams.map((t) => {
-          const s = state.l5Teams[t.id];
-          const started = s && Object.keys(s.fields).length > 0;
+      <div className="t-roster-grid">
+        {state.students.map((stu) => {
+          const a = state.l5Arguments[stu.code];
+          const started = a && Object.values(a.fields).some((v) => v?.trim());
           return (
             <button
-              key={t.id}
+              key={stu.code}
               className="t-card"
-              style={{ textAlign: "left", borderColor: selected === t.id ? "var(--t-accent-line)" : undefined, background: selected === t.id ? "var(--t-accent-tint)" : undefined }}
-              onClick={() => setSelected(t.id)}
+              style={{ textAlign: "left", padding: "8px 10px", borderColor: selected === stu.code ? "var(--t-accent-line)" : undefined, background: selected === stu.code ? "var(--t-accent-tint)" : undefined }}
+              onClick={() => setSelected(stu.code)}
             >
-              <div className="t-toolbar" style={{ justifyContent: "space-between", marginBottom: 4 }}>
-                <strong>{t.name}</strong>
-                {s?.submittedAt ? <span className="chip green">제출 완료</span> : started ? <span className="chip orange">작성 중</span> : <span className="chip gray">미시작</span>}
+              <strong>{stu.code}</strong>
+              <div style={{ marginTop: 4 }}>
+                {a?.submittedAt ? <span className="chip green">제출</span> : started ? <span className="chip orange">작성 중</span> : <span className="chip gray">미시작</span>}
               </div>
-              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>{pairsOf(t.id)}</div>
-              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>4인 공동 논증</div>
             </button>
           );
         })}
       </div>
-      {team && (
+      {selected && (
         <div className="t-card">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <div>
-              <strong style={{ fontSize: 17 }}>{team.name} · 협력 논증문</strong>
-              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>
-                구성: {pairsOf(team.id)} / {state.caseMaterial.title}
-              </div>
+              <strong style={{ fontSize: 17 }}>{selected} · 사례 논증문</strong>
+              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>{state.caseMaterial.title}</div>
             </div>
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {st?.submittedAt ? (
@@ -254,42 +248,37 @@ function TeamTab() {
                   <button
                     className="t-btn small"
                     onClick={async () => {
-                      if (!confirm(`${team.name}이 논증문을 다시 고칠 수 있게 할까요?`)) return;
-                      await teacherUpdate({ action: "reopen", kind: "l5t", id: team.id });
+                      if (!confirm(`${selected} 학생이 논증문을 다시 고칠 수 있게 할까요?`)) return;
+                      await teacherUpdate({ action: "reopen", kind: "l5a", id: selected });
                       await reload();
                     }}
                   >
                     다시 열기
                   </button>
                 </>
+              ) : st ? (
+                <span className="chip orange">작성 중 · {fmtTime(st.updatedAt)}</span>
               ) : (
-                <span className="chip orange">작성 중</span>
+                <span className="chip gray">미시작</span>
               )}
             </span>
           </div>
           <div className="t-compare-box" style={{ margin: "10px 0 6px" }}>
-            <h5>공동 논증문</h5>
-            <p>{st?.fields.argument?.text || "—"}</p>
+            <h5>논증문</h5>
+            <p>{st?.fields.argument || "—"}</p>
           </div>
           <table className="t-table">
             <tbody>
-              {TEAM_FIELDS.filter((f) => f.key !== "argument").map((f) => (
+              {ARGUMENT_FIELDS.filter((f) => f.key !== "argument").map((f) => (
                 <tr key={f.key}>
                   <td style={{ width: 160, fontWeight: 600 }}>{f.label}</td>
-                  <td style={{ whiteSpace: "pre-wrap" }}>{st?.fields[f.key]?.text || "—"}</td>
-                  <td style={{ width: 150, fontSize: 12, color: "var(--t-faint)" }}>
-                    {st?.fields[f.key] ? `${st.fields[f.key]!.by} · ${fmtTime(st.fields[f.key]!.updatedAt)}` : ""}
-                  </td>
+                  <td style={{ whiteSpace: "pre-wrap" }}>{st?.fields[f.key] || "—"}</td>
                 </tr>
               ))}
-              <tr>
-                <td style={{ fontWeight: 600 }}>토론·Think-aloud</td>
-                <td colSpan={2}>녹음·전사 자료는 시스템 밖에서 별도 수집</td>
-              </tr>
             </tbody>
           </table>
           <p style={{ fontSize: 12.5, color: "var(--t-muted)", marginBottom: 0 }}>
-            팀 논증문은 개인별 사후 변화 측정과 구분합니다. 이견을 근거와 함께 보존하는 결과물도 허용합니다.
+            사례 논증문은 1차시·5차시 같은 질문 응답(①)과 따로 봅니다. 사례 자료를 보고 쓴 글이라 직접 비교하지 않습니다.
           </p>
         </div>
       )}

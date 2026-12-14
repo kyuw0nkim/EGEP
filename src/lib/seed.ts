@@ -1,4 +1,4 @@
-import type { ClassRoom, ClassSettings, DB, L3Pair, Pair, Student, Team } from "./types";
+import type { ClassRoom, ClassSettings, DB, L3Pair, Pair, Student } from "./types";
 
 /** 운영 대상: 2학년 1~5반, 반마다 26명 (결석에 대비해 넉넉히 만든다) */
 export const GRADE = 2;
@@ -10,7 +10,7 @@ export function defaultClasses(): ClassRoom[] {
 }
 
 export function defaultClassSettings(): ClassSettings {
-  return { activeLesson: 0, boardPublished: false, l5TeamOpen: false, l5IndividualClosed: false };
+  return { activeLesson: 0, boardPublished: false, l5CaseOpen: false, l5IndividualClosed: false };
 }
 
 /** 학번: 학년·반·번호. 2학년 1반 1번 = 2101 */
@@ -18,37 +18,26 @@ export function studentCode(cls: string, no: number) {
   return `${GRADE}${cls}${String(no).padStart(2, "0")}`;
 }
 
-/**
- * 한 반의 기본 구성. 번호 순서대로 두 명씩 2인 조를 만들고, 두 조를 4인 팀으로 묶는다.
- * 26명이면 13개 조가 되어 마지막 팀(F팀)만 세 조(6명)가 된다.
- */
-export function classRoster(cls: string, count = STUDENTS_PER_CLASS): { students: Student[]; pairs: Pair[]; teams: Team[] } {
+/** 한 반의 기본 구성. 번호 순서대로 두 명씩 2인 조를 만든다(26명이면 13개 조). */
+export function classRoster(cls: string, count = STUDENTS_PER_CLASS): { students: Student[]; pairs: Pair[] } {
   const students: Student[] = [];
   const pairs: Pair[] = [];
-  const pairCount = Math.ceil(count / 2);
-  const teamCount = Math.max(1, Math.floor(pairCount / 2));
-  for (let p = 1; p <= pairCount; p++) {
+  for (let p = 1; p <= Math.ceil(count / 2); p++) {
     const pairId = `${cls}-${String(p).padStart(2, "0")}`;
-    const teamIdx = Math.min(Math.floor((p - 1) / 2), teamCount - 1);
-    pairs.push({ id: pairId, cls, team: `${cls}-${String.fromCharCode(65 + teamIdx)}` });
+    pairs.push({ id: pairId, cls });
     for (let no = (p - 1) * 2 + 1; no <= Math.min(p * 2, count); no++) {
       students.push({ code: studentCode(cls, no), cls, pair: pairId });
     }
   }
-  const teams = Array.from({ length: teamCount }, (_, i) => {
-    const letter = String.fromCharCode(65 + i);
-    return { id: `${cls}-${letter}`, cls, name: `${letter}팀` };
-  });
-  return { students, pairs, teams };
+  return { students, pairs };
 }
 
 export function defaultRoster() {
-  const out = { students: [] as Student[], pairs: [] as Pair[], teams: [] as Team[] };
+  const out = { students: [] as Student[], pairs: [] as Pair[] };
   for (const c of defaultClasses()) {
     const r = classRoster(c.id);
     out.students.push(...r.students);
     out.pairs.push(...r.pairs);
-    out.teams.push(...r.teams);
   }
   return out;
 }
@@ -72,7 +61,7 @@ export function demoL3(pairIds: string[]): Record<string, L3Pair> {
 }
 
 export function createSeed(): DB {
-  const { students, pairs, teams } = defaultRoster();
+  const { students, pairs } = defaultRoster();
   const classes = defaultClasses();
   return {
     version: 2,
@@ -81,7 +70,6 @@ export function createSeed(): DB {
     classSettings: Object.fromEntries(classes.map((c) => [c.id, defaultClassSettings()])),
     students,
     pairs,
-    teams,
     sources: [
       {
         id: "P-01",
@@ -116,7 +104,7 @@ export function createSeed(): DB {
     l3: demoL3(pairs.map((p) => p.id)),
     l4: {},
     l5Individual: {},
-    l5Teams: {},
+    l5Arguments: {},
     reviews: {},
     events: [],
   };

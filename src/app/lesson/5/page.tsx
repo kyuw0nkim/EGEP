@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION, TEAM_FIELDS } from "@/lib/constants";
+import { ARGUMENT_FIELDS, MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
 import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
 import { useMe } from "@/lib/useMe";
-import type { L5Team, TeamFieldKey, Writing } from "@/lib/types";
+import type { ArgumentFieldKey, L5Argument, Writing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
 const BADGE = "5차시 · 사후 탐구";
@@ -15,8 +15,8 @@ interface L5View {
   individual: Writing | null;
   individualClosed: boolean;
   pre: Writing | null;
-  teamStageOpen: boolean;
-  team: { id: string; name: string; members: string[]; state: L5Team } | null;
+  caseStageOpen: boolean;
+  argument: L5Argument | null;
   caseMaterial: { title: string; body: string } | null;
 }
 
@@ -33,13 +33,13 @@ export default function Lesson5() {
     void load();
   }, [load]);
 
-  // 개인 응답 제출 후 협력 단계가 열릴 때까지 기다리는 동안 다시 확인한다.
-  const waitingForTeam = !!view?.individual?.submittedAt && !view.team;
+  // 두 번째 생각을 제출한 뒤 사례 논증 단계가 열릴 때까지 기다리는 동안 다시 확인한다.
+  const waitingForCase = !!view?.individual?.submittedAt && !view.argument;
   useEffect(() => {
-    if (!waitingForTeam) return;
+    if (!waitingForCase) return;
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
-  }, [waitingForTeam, load]);
+  }, [waitingForCase, load]);
 
   if (!me || !view) return <Loading />;
   if (me.activeLesson !== 5) return <NotActive code={me.code} badge={BADGE} />;
@@ -48,8 +48,8 @@ export default function Lesson5() {
     <StudentShell badge={BADGE} code={me.code}>
       {!view.individual?.submittedAt ? (
         <IndividualStep view={view} onChange={setView} />
-      ) : view.team ? (
-        <TeamStep view={view} onChange={setView} />
+      ) : view.argument ? (
+        <ArgumentStep view={view} onChange={setView} />
       ) : (
         <AfterIndividual view={view} />
       )}
@@ -119,7 +119,7 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
   );
 }
 
-/* 개인 응답 제출 후, 협력 단계가 열리기 전 */
+/* 개인 응답 제출 후, 사례 논증 단계가 열리기 전 */
 function AfterIndividual({ view }: { view: L5View }) {
   return (
     <>
@@ -146,59 +146,32 @@ function AfterIndividual({ view }: { view: L5View }) {
   );
 }
 
-/* STEP 2 · 4인 협력 논증 */
-function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => void }) {
-  const team = view.team!;
-  const submitted = !!team.state.submittedAt;
-  const [values, setValues] = useState<Record<TeamFieldKey, string>>(() => fieldValues(team.state));
-  const focused = useRef<TeamFieldKey | null>(null);
-  const dirty = useRef<Set<TeamFieldKey>>(new Set());
+/* STEP 2 · 사례 논증 (개인) */
+function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => void }) {
+  const arg = view.argument!;
+  const submitted = !!arg.submittedAt;
+  const [values, setValues] = useState<Record<ArgumentFieldKey, string>>(() => fieldValues(arg));
+  const valuesRef = useRef(values);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const keyRef = useRef<TeamFieldKey>("argument");
-  const autosave = useAutosave(async (v) => {
-    const key = keyRef.current;
-    await api("/api/l5", { action: "saveTeamField", key, text: v });
-    dirty.current.delete(key);
-  }, 700);
+  const autosave = useAutosave(async () => {
+    await api("/api/l5", { action: "saveArgument", fields: valuesRef.current });
+  });
 
-  // 같은 팀이 여러 기기로 쓰므로, 지금 고치고 있지 않은 칸은 4초마다 팀의 최신 내용으로 바꾼다.
-  useEffect(() => {
-    const t = setInterval(async () => {
-      try {
-        const v = await api<L5View>("/api/l5");
-        if (!v.team) return;
-        onChange(v);
-        setValues((prev) => {
-          const next = { ...prev };
-          for (const f of TEAM_FIELDS) {
-            if (focused.current === f.key || dirty.current.has(f.key)) continue;
-            next[f.key] = v.team!.state.fields[f.key]?.text ?? "";
-          }
-          return next;
-        });
-      } catch {
-        /* 다음 주기에 다시 시도 */
-      }
-    }, 4000);
-    return () => clearInterval(t);
-  }, [onChange]);
-
-  function edit(key: TeamFieldKey, value: string) {
-    if (keyRef.current !== key) void autosave.flush();
-    keyRef.current = key;
-    dirty.current.add(key);
-    setValues((v) => ({ ...v, [key]: value }));
-    autosave.schedule(value);
+  function edit(key: ArgumentFieldKey, value: string) {
+    const next = { ...valuesRef.current, [key]: value };
+    valuesRef.current = next;
+    setValues(next);
+    autosave.schedule("");
   }
 
   async function submit() {
-    if (!confirm("팀 논증문을 제출할까요? 제출하면 팀 모두 더 이상 고칠 수 없습니다.")) return;
+    if (!confirm("논증문을 제출할까요? 제출하면 더 이상 고칠 수 없습니다.")) return;
+    autosave.cancel();
     setBusy(true);
     setError("");
     try {
-      await autosave.flush();
-      onChange(await api<L5View>("/api/l5", { action: "submitTeam" }));
+      onChange(await api<L5View>("/api/l5", { action: "submitArgument", fields: valuesRef.current }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -208,10 +181,10 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
 
   return (
     <>
-      <p className="s-kicker">STEP 2 · 4인 협력 논증</p>
+      <p className="s-kicker">STEP 2 · 사례 논증</p>
       <h1 className="s-title">이 분쟁은 왜 일어났을까?</h1>
       <p className="s-lead">
-        {team.name} ({team.members.join(", ")})가 함께 자료를 읽고 논증문을 씁니다. 서로 다른 관점을 반드시 하나로 합칠 필요는 없습니다. 의견이 갈리면 근거와 함께 그대로 적어 주세요.
+        자료를 읽고, 3·4차시에 만난 관점을 떠올리며 나의 논증문을 혼자 씁니다. 한 가지 관점으로만 설명할 필요는 없습니다. 근거가 이끄는 대로 써 주세요.
       </p>
 
       <div className="s-box">
@@ -220,55 +193,36 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
           <p className="s-pre">{view.caseMaterial.body}</p>
         ) : (
           <p className="s-muted" style={{ margin: 0 }}>
-            선생님이 나눠 준 자료를 함께 읽어 주세요.
+            선생님이 나눠 준 자료를 읽어 주세요.
           </p>
         )}
       </div>
 
-      {TEAM_FIELDS.map((f) => {
-        const meta = team.state.fields[f.key];
-        return (
-          <div key={f.key} className="s-section">
-            <div className="s-between">
-              <h3 style={{ margin: 0 }}>{f.label}</h3>
-              {meta && (
-                <span className="s-muted">
-                  마지막 수정 {meta.by} · {fmtTime(meta.updatedAt)}
-                </span>
-              )}
-            </div>
-            <p className="s-muted" style={{ margin: "2px 0 8px" }}>
-              {f.hint}
-            </p>
-            <textarea
-              className="s-textarea"
-              rows={f.rows}
-              style={f.rows < 4 ? { minHeight: 70 } : undefined}
-              value={values[f.key]}
-              disabled={submitted}
-              onFocus={() => (focused.current = f.key)}
-              onBlur={() => {
-                focused.current = null;
-                void autosave.flush();
-              }}
-              onChange={(e) => edit(f.key, e.target.value)}
-            />
-          </div>
-        );
-      })}
+      {ARGUMENT_FIELDS.map((f) => (
+        <div key={f.key} className="s-section">
+          <h3 style={{ margin: 0 }}>{f.label}</h3>
+          <p className="s-muted" style={{ margin: "2px 0 8px" }}>
+            {f.hint}
+          </p>
+          <textarea
+            className="s-textarea"
+            rows={f.rows}
+            style={f.rows < 4 ? { minHeight: 70 } : undefined}
+            value={values[f.key]}
+            disabled={submitted}
+            onBlur={() => void autosave.flush()}
+            onChange={(e) => edit(f.key, e.target.value)}
+          />
+        </div>
+      ))}
 
       <div className="s-section">
-        <p className="s-muted" style={{ minHeight: 22 }}>
-          {saveLabel(autosave.status)}
-          {autosave.status !== "idle" ? " · " : ""}한 칸은 한 사람씩 쓰는 것이 좋습니다.
-        </p>
+        <p className="s-muted" style={{ minHeight: 22 }}>{saveLabel(autosave.status)}</p>
         {submitted ? (
-          <p className="s-ok">
-            {fmtTime(team.state.submittedAt)}에 {team.state.submittedBy} 학생이 팀 논증문을 제출했습니다.
-          </p>
+          <p className="s-ok">{fmtTime(arg.submittedAt)}에 논증문을 제출했습니다.</p>
         ) : (
           <button className="btn-primary" onClick={submit} disabled={busy || !values.argument.trim() || !values.claim.trim()}>
-            팀 논증문 제출하기
+            논증문 제출하기
           </button>
         )}
         {error && <p className="s-error">{error}</p>}
@@ -277,11 +231,11 @@ function TeamStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => v
   );
 }
 
-function fieldValues(state: L5Team): Record<TeamFieldKey, string> {
+function fieldValues(a: L5Argument): Record<ArgumentFieldKey, string> {
   return {
-    argument: state.fields.argument?.text ?? "",
-    claim: state.fields.claim?.text ?? "",
-    counter: state.fields.counter?.text ?? "",
-    response: state.fields.response?.text ?? "",
+    argument: a.fields.argument ?? "",
+    claim: a.fields.claim ?? "",
+    counter: a.fields.counter ?? "",
+    response: a.fields.response ?? "",
   };
 }

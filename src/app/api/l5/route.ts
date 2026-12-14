@@ -1,37 +1,29 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
-import { classSettings, getDb, logEvent, mutate, now, teamMembers, teamOfPair } from "@/lib/db";
-import type { Student, TeamFieldKey } from "@/lib/types";
+import { classSettings, getDb, logEvent, mutate, now } from "@/lib/db";
+import type { ArgumentFieldKey, Student } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-const FIELD_KEYS: TeamFieldKey[] = ["argument", "claim", "counter", "response"];
+const FIELD_KEYS: ArgumentFieldKey[] = ["argument", "claim", "counter", "response"];
 
+/** 5차시는 모두 개인 활동이다: ① 사후 응답(1차시와 같은 질문) → ② 사례 자료를 읽고 개인 논증문 */
 function view(s: Student) {
   const db = getDb();
+  const cs = classSettings(db, s.cls);
   const individual = db.l5Individual[s.code] ?? null;
   const submitted = !!individual?.submittedAt;
-  const teamId = teamOfPair(db, s.pair);
-  const team = db.teams.find((t) => t.id === teamId);
-  const cs = classSettings(db, s.cls);
-  const teamOpen = cs.l5TeamOpen && submitted;
+  const caseOpen = cs.l5CaseOpen && submitted;
   return {
     code: s.code,
     individual,
     individualClosed: cs.l5IndividualClosed,
     // 1차시 응답은 사후 응답을 제출한 뒤, 교사가 허용한 경우에만 보여준다.
     pre: submitted && db.settings.l5ShowPreAfterSubmit ? db.l1[s.code] ?? null : null,
-    teamStageOpen: cs.l5TeamOpen,
-    team: teamOpen
-      ? {
-          id: teamId,
-          name: team?.name ?? `${teamId}팀`,
-          members: teamMembers(db, teamId),
-          state: db.l5Teams[teamId] ?? { fields: {} },
-        }
-      : null,
-    caseMaterial: teamOpen ? db.caseMaterial : null,
+    caseStageOpen: cs.l5CaseOpen,
+    argument: caseOpen ? db.l5Arguments[s.code] ?? { fields: {}, updatedAt: "" } : null,
+    caseMaterial: caseOpen ? db.caseMaterial : null,
   };
 }
 
@@ -64,31 +56,19 @@ export async function POST(req: Request) {
     return NextResponse.json(view(s));
   }
 
-  if (action === "saveTeamField" || action === "submitTeam") {
-    if (!classSettings(db, s.cls).l5TeamOpen) return jsonError("아직 협력 논증 단계가 열리지 않았습니다.", 403);
-    if (!mine?.submittedAt) return jsonError("개인 응답을 먼저 제출해 주세요.", 403);
-    const teamId = teamOfPair(db, s.pair);
-    if (db.l5Teams[teamId]?.submittedAt) return jsonError("팀 논증문을 이미 제출했습니다.", 409);
-    if (action === "saveTeamField") {
-      const key = str(body.key, 20) as TeamFieldKey;
-      if (!FIELD_KEYS.includes(key)) return jsonError("알 수 없는 항목입니다.");
-      const text = str(body.text);
-      mutate((d) => {
-        const t = (d.l5Teams[teamId] ??= { fields: {} });
-        t.fields[key] = { text, updatedAt: now(), by: s.code };
-      });
-    } else {
-      const fields = db.l5Teams[teamId]?.fields ?? {};
-      if (!fields.argument?.text.trim() || !fields.claim?.text.trim()) {
-        return jsonError("공동 논증문과 핵심 주장을 채운 뒤 제출해 주세요.");
-      }
-      mutate((d) => {
-        const t = (d.l5Teams[teamId] ??= { fields: {} });
-        t.submittedAt = now();
-        t.submittedBy = s.code;
-        logEvent(d, `team:${teamId}`, "l5.team.submit", { by: s.code });
-      });
-    }
+  if (action === "saveArgument" || action === "submitArgument") {
+    if (!classSettings(db, s.cls).l5CaseOpen) return jsonError("아직 사례 논증 단계가 열리지 않았습니다.", 403);
+    if (!mine?.submittedAt) return jsonError("두 번째 생각을 먼저 제출해 주세요.", 403);
+    if (db.l5Arguments[s.code]?.submittedAt) return jsonError("논증문을 이미 제출했습니다.", 409);
+    const raw = (body.fields ?? {}) as Record<string, unknown>;
+    const fields: Partial<Record<ArgumentFieldKey, string>> = {};
+    for (const k of FIELD_KEYS) fields[k] = str(raw[k], 10000);
+    const submit = action === "submitArgument";
+    if (submit && (!fields.argument?.trim() || !fields.claim?.trim())) return jsonError("논증문과 핵심 주장을 채운 뒤 제출해 주세요.");
+    mutate((d) => {
+      d.l5Arguments[s.code] = { fields, updatedAt: now(), ...(submit ? { submittedAt: now() } : {}) };
+      if (submit) logEvent(d, s.code, "l5.argument.submit", { length: fields.argument?.length ?? 0 });
+    });
     return NextResponse.json(view(s));
   }
   return jsonError("알 수 없는 요청입니다.");

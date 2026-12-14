@@ -24,8 +24,9 @@ function load(): DB {
       write(seed);
       return seed;
     }
-    // 새 필드가 추가된 경우를 위해 기본값과 합친다.
-    return { ...seed, ...parsed, settings: { ...seed.settings, ...parsed.settings } };
+    // 새 필드가 추가된 경우를 위해 기본값과 합치고, 없어진 4인 팀 기록은 버린다.
+    const { teams: _teams, l5Teams: _l5Teams, ...rest } = parsed as DB & { teams?: unknown; l5Teams?: unknown };
+    return { ...seed, ...rest, settings: { ...seed.settings, ...rest.settings } };
   } catch {
     const seed = createSeed();
     write(seed);
@@ -93,7 +94,7 @@ export function getL4(db: DB, pairId: string): L4Pair {
 }
 
 export function classSettings(db: DB, cls: string): ClassSettings {
-  return (db.classSettings[cls] ??= { activeLesson: 0, boardPublished: false, l5TeamOpen: false, l5IndividualClosed: false });
+  return (db.classSettings[cls] ??= { activeLesson: 0, boardPublished: false, l5CaseOpen: false, l5IndividualClosed: false });
 }
 
 export function findStudent(db: DB, code: string) {
@@ -104,15 +105,3 @@ export function pairMembers(db: DB, pairId: string) {
   return db.students.filter((s) => s.pair === pairId).map((s) => s.code);
 }
 
-export function teamOfPair(db: DB, pairId: string) {
-  return db.pairs.find((p) => p.id === pairId)?.team ?? "";
-}
-
-export function teamPairs(db: DB, teamId: string) {
-  return db.pairs.filter((p) => p.team === teamId).map((p) => p.id);
-}
-
-export function teamMembers(db: DB, teamId: string) {
-  const pairs = new Set(teamPairs(db, teamId));
-  return db.students.filter((s) => pairs.has(s.pair)).map((s) => s.code);
-}

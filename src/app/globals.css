@@ -316,3 +316,5 @@ button.s-expert:hover:not(:disabled) { border-color: var(--s-line-strong); backg
   .t-stats, .t-grid3, .t-grid2 { grid-template-columns: 1fr 1fr; }
   .t-content, .t-top { padding-left: 16px; padding-right: 16px; }
 }
+
+.t-roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-bottom: 16px; }

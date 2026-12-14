@@ -13,13 +13,6 @@ export interface Student {
 export interface Pair {
   id: string; // "1-01"
   cls: string;
-  team: string; // 4인 팀 id, 예: "1-A"
-}
-
-export interface Team {
-  id: string; // "1-A"
-  cls: string;
-  name: string; // "A팀"
 }
 
 export interface ClassRoom {
@@ -55,8 +48,8 @@ export interface ClassSettings {
   activeLesson: LessonNo;
   /** 4차시 설명문 게시판을 학생에게 공개 */
   boardPublished: boolean;
-  /** 5차시 4인 협력 논증 단계 열림 */
-  l5TeamOpen: boolean;
+  /** 5차시 개인 사례 논증 단계 열림 */
+  l5CaseOpen: boolean;
   /** 5차시 개인 사후 응답 마감 */
   l5IndividualClosed: boolean;
 }
@@ -125,18 +118,13 @@ export interface L4Pair {
   updatedAt: string;
 }
 
-export type TeamFieldKey = "argument" | "claim" | "counter" | "response";
+export type ArgumentFieldKey = "argument" | "claim" | "counter" | "response";
 
-export interface TeamField {
-  text: string;
+/** 5차시 사례 논증문 (학생 1인이 쓴다) */
+export interface L5Argument {
+  fields: Partial<Record<ArgumentFieldKey, string>>;
   updatedAt: string;
-  by: string;
-}
-
-export interface L5Team {
-  fields: Partial<Record<TeamFieldKey, TeamField>>;
   submittedAt?: string;
-  submittedBy?: string;
 }
 
 export type ReviewCheck = "newPerspective" | "causal" | "otherInterpretation" | "evidence";
@@ -149,7 +137,7 @@ export interface Review {
 
 export interface LogEvent {
   at: string;
-  actor: string; // 학번, "pair:1-01", "team:1-A", "teacher"
+  actor: string; // 학번, "pair:1-01", "teacher"
   type: string;
   data?: Record<string, unknown>;
 }
@@ -161,7 +149,6 @@ export interface DB {
   classSettings: Record<string, ClassSettings>;
   students: Student[];
   pairs: Pair[];
-  teams: Team[];
   sources: Source[];
   factors: Factor[];
   l2Questions: { id: string; text: string }[];
@@ -171,7 +158,7 @@ export interface DB {
   l3: Record<string, L3Pair>;
   l4: Record<string, L4Pair>;
   l5Individual: Record<string, Writing>;
-  l5Teams: Record<string, L5Team>;
+  l5Arguments: Record<string, L5Argument>;
   reviews: Record<string, Review>;
   events: LogEvent[];
 }

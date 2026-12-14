@@ -1,21 +1,21 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { requireTeacher } from "@/lib/api";
-import { EXPERTS, REVIEW_CHECKS, TEAM_FIELDS, shortId } from "@/lib/constants";
+import { EXPERTS, REVIEW_CHECKS, ARGUMENT_FIELDS, shortId } from "@/lib/constants";
 import { toCsv } from "@/lib/csv";
-import { getDb, teamOfPair } from "@/lib/db";
+import { getDb } from "@/lib/db";
 import { factorLabel, perspectiveTags } from "@/lib/logic";
 
 export const dynamic = "force-dynamic";
 
-/** 연구용 내보내기. ?kind=students|l2|l4|l4-messages|l4-drafts|l5-teams|events|json */
+/** 연구용 내보내기. ?kind=students|l2|l4|l4-messages|l4-drafts|l5-arguments|events|json */
 export async function GET(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
   const kind = new URL(req.url).searchParams.get("kind") ?? "students";
   const db = getDb();
   const label = (e: string) => EXPERTS[e as keyof typeof EXPERTS]?.label ?? e;
-  // 모든 반을 한 파일에 담고, 반·조·팀은 반 번호를 뗀 이름으로 따로 적는다.
+  // 모든 반을 한 파일에 담고, 반·조는 반 번호를 뗀 이름으로 따로 적는다.
   const className = (cls: string) => db.classes.find((c) => c.id === cls)?.name ?? `${cls}반`;
   let rows: (string | number | boolean | undefined)[][] = [];
 
@@ -33,7 +33,6 @@ export async function GET(req: Request) {
         "반",
         "학번",
         "조",
-        "팀",
         "1차시 응답",
         "1차시 제출 시각",
         "5차시 응답",
@@ -47,7 +46,6 @@ export async function GET(req: Request) {
           className(s.cls),
           s.code,
           shortId(s.pair),
-          shortId(teamOfPair(db, s.pair)),
           db.l1[s.code]?.text,
           db.l1[s.code]?.submittedAt,
           db.l5Individual[s.code]?.text,
@@ -128,20 +126,12 @@ export async function GET(req: Request) {
       }
       break;
     }
-    case "l5-teams": {
-      rows.push(["반", "팀", "구성 조", ...TEAM_FIELDS.map((f) => f.label), "마지막 수정", "제출 시각", "제출 학생"]);
-      for (const t of db.teams) {
-        const st = db.l5Teams[t.id];
-        const times = Object.values(st?.fields ?? {}).map((f) => f?.updatedAt ?? "").sort();
-        rows.push([
-          className(t.cls),
-          t.name,
-          db.pairs.filter((p) => p.team === t.id).map((p) => `${shortId(p.id)}조`).join(" + "),
-          ...TEAM_FIELDS.map((f) => st?.fields[f.key]?.text),
-          times.at(-1),
-          st?.submittedAt,
-          st?.submittedBy,
-        ]);
+    case "l5-arguments": {
+      rows.push(["반", "학번", "조", ...ARGUMENT_FIELDS.map((f) => f.label), "마지막 수정", "제출 시각"]);
+      for (const s of db.students) {
+        const a = db.l5Arguments[s.code];
+        if (!a) continue;
+        rows.push([className(s.cls), s.code, shortId(s.pair), ...ARGUMENT_FIELDS.map((f) => a.fields[f.key]), a.updatedAt, a.submittedAt]);
       }
       break;
     }
