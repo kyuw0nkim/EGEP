@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Stat } from "@/components/Stat";
 import { useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
-import { MODERN_WAR_QUESTION } from "@/lib/constants";
+import { MODERN_WAR_QUESTION, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
 
 /** T1 1차시 사전 글쓰기 제출 현황 */
@@ -50,7 +50,7 @@ export default function TeacherL1() {
             return (
               <tr key={s.code} className="clickable" onClick={() => setOpen(open === s.code ? null : s.code)}>
                 <td><strong>{s.code}</strong></td>
-                <td>{s.pair}조</td>
+                <td>{shortId(s.pair)}조</td>
                 <td>
                   {w?.submittedAt ? <span className="chip green">제출</span> : w ? <span className="chip orange">작성 중</span> : <span className="chip gray">미입장</span>}
                 </td>

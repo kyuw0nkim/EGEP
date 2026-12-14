@@ -35,7 +35,7 @@ export default function Lesson2() {
 
   if (!me || !view) return <Loading />;
   const submitted = !!view.response?.submittedAt;
-  if (me.activeLesson !== 2 && !submitted) return <NotActive code={me.code} badge={BADGE} />;
+  if (me.activeLesson !== 1 && me.activeLesson !== 2 && !submitted) return <NotActive code={me.code} badge={BADGE} />;
 
   function change(id: string, value: string) {
     const next = { ...answersRef.current, [id]: value };

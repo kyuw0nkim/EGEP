@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { requireStudent } from "@/lib/api";
-import { getDb } from "@/lib/db";
+import { classSettings, getDb } from "@/lib/db";
 import { perspectiveTags } from "@/lib/logic";
 
 export const dynamic = "force-dynamic";
@@ -11,8 +11,9 @@ export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const db = getDb();
-  if (!db.settings.boardPublished) return jsonError("아직 게시판이 공개되지 않았습니다.", 403);
+  if (!classSettings(db, s.cls).boardPublished) return jsonError("아직 게시판이 공개되지 않았습니다.", 403);
   const posts = db.pairs
+    .filter((p) => p.cls === s.cls)
     .map((p) => {
       const l4 = db.l4[p.id];
       if (!l4?.submittedAt || !l4.finalText) return null;

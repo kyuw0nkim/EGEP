@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { Stat } from "@/components/Stat";
 import { useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
-import { MODERN_WAR_QUESTION, REVIEW_CHECKS, TEAM_FIELDS } from "@/lib/constants";
+import { MODERN_WAR_QUESTION, REVIEW_CHECKS, TEAM_FIELDS, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
-import type { ReviewCheck, Settings } from "@/lib/types";
+import type { ClassSettings, ReviewCheck, Settings } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
 /** T5 관점 변화 및 협력 논증 대시보드 */
@@ -17,7 +17,7 @@ export default function TeacherL5() {
   const postCount = state.students.filter((st) => state.l5Individual[st.code]?.submittedAt).length;
   const teamDone = state.teams.filter((t) => state.l5Teams[t.id]?.submittedAt).length;
 
-  async function setFlag(patch: Partial<Settings>) {
+  async function setFlag(patch: Partial<Settings & ClassSettings>) {
     await teacherUpdate({ action: "settings", patch });
     await reload();
   }
@@ -33,7 +33,7 @@ export default function TeacherL5() {
       <div className="t-stats">
         <Stat label="개인 사후 응답" value={`${postCount}/${state.students.length}명`} sub="조별 공동이 아닌 개인 응답" />
         <Stat label="개인 응답 수집" value={s.l5IndividualClosed ? "마감" : "진행 중"} sub="마감 후 비교 분석" />
-        <Stat label="4인 협력 논증문" value={`${teamDone}/${state.teams.length}팀`} sub="2개 2인 조가 1팀" />
+        <Stat label="4인 협력 논증문" value={`${teamDone}/${state.teams.length}팀`} sub="2개 2인 조가 1팀 (남는 조는 마지막 팀에)" />
         <Stat label="Think-aloud 기록" value="별도 수집" sub="동의 및 연구윤리 확인" />
       </div>
 
@@ -59,7 +59,7 @@ export default function TeacherL5() {
           </button>
           <label className="t-switch">
             <input type="checkbox" checked={s.l5ShowPreAfterSubmit} onChange={(e) => setFlag({ l5ShowPreAfterSubmit: e.target.checked })} />
-            제출한 학생에게 자기 1차시 응답 보여주기
+            제출한 학생에게 자기 1차시 응답 보여주기 (모든 반 공통)
           </label>
         </div>
         <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "10px 0 0" }}>
@@ -103,7 +103,7 @@ function IndividualTab() {
         <div className="t-card" style={{ padding: 0, overflow: "hidden" }}>
           <div className="t-toolbar" style={{ justifyContent: "space-between", padding: "14px 16px 0" }}>
             <strong>학생별 제출 현황</strong>
-            <span style={{ fontSize: 12, color: "var(--t-muted)" }}>익명 학생 코드 · 2인 조와 연결</span>
+            <span style={{ fontSize: 12, color: "var(--t-muted)" }}>학번 · 2인 조와 연결</span>
           </div>
           <table className="t-table">
             <thead>
@@ -120,7 +120,7 @@ function IndividualTab() {
                   <td>
                     <strong style={{ color: "var(--t-brand-ink)" }}>{st.code}</strong>
                   </td>
-                  <td>{st.pair}조</td>
+                  <td>{shortId(st.pair)}조</td>
                   <td>{chip(state.l1[st.code]?.submittedAt, !!state.l1[st.code])}</td>
                   <td>{chip(state.l5Individual[st.code]?.submittedAt, !!state.l5Individual[st.code])}</td>
                 </tr>
@@ -156,7 +156,7 @@ function ComparePanel({ code }: { code: string }) {
       <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
         <strong>개인 응답 비교</strong>
         <span style={{ fontSize: 12, color: "var(--t-muted)" }}>
-          {code} · {student?.pair}조
+          {code} · {student ? shortId(student.pair) : ""}조
         </span>
       </div>
       <p style={{ fontSize: 13, color: "var(--t-muted)", margin: "0 0 8px" }}>동일 질문: {MODERN_WAR_QUESTION}</p>
@@ -210,7 +210,7 @@ function TeamTab() {
   const [selected, setSelected] = useState(state.teams[0]?.id ?? "");
   const team = state.teams.find((t) => t.id === selected);
   const st = team ? state.l5Teams[team.id] : undefined;
-  const pairsOf = (id: string) => state.pairs.filter((p) => p.team === id).map((p) => `${p.id}조`).join(" + ");
+  const pairsOf = (id: string) => state.pairs.filter((p) => p.team === id).map((p) => `${shortId(p.id)}조`).join(" + ");
 
   return (
     <>

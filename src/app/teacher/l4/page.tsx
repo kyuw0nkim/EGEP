@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Stat } from "@/components/Stat";
 import { useTeacher } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
-import { EXPERTS, L4_STEPS, WW2_QUESTION } from "@/lib/constants";
+import { EXPERTS, L4_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
 import { factorLabel, perspectiveTags } from "@/lib/logic";
 import { teacherUpdate } from "@/lib/teacherApi";
 
@@ -105,7 +105,7 @@ export default function TeacherL4() {
               return (
                 <div key={id} className="t-compare-box">
                   <h5>
-                    {id}조 {p.tags.map((t) => <span key={t} className="tag">{EXPERTS[t].label}</span>)}
+                    {shortId(id)}조 {p.tags.map((t) => <span key={t} className="tag">{EXPERTS[t].label}</span>)}
                   </h5>
                   <p>{p.text || p.l4?.draft || "아직 작성하지 않았습니다."}</p>
                 </div>
@@ -119,7 +119,7 @@ export default function TeacherL4() {
         {visible.map((p) => (
           <div key={p.pairId} className="t-card t-post">
             <div className="t-toolbar" style={{ justifyContent: "space-between", marginBottom: 6 }}>
-              <h4>{p.pairId}조</h4>
+              <h4>{shortId(p.pairId)}조</h4>
               {p.submitted ? (
                 <span className="chip green">제출 완료</span>
               ) : p.l4 ? (
@@ -153,14 +153,14 @@ export default function TeacherL4() {
         <div className="t-card t-section">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <h3 style={{ margin: 0 }}>
-              {detailPost.pairId}조 탐구 과정 · {detailPost.members.join(", ")}
+              {shortId(detailPost.pairId)}조 탐구 과정 · {detailPost.members.join(", ")}
             </h3>
             <span style={{ display: "flex", gap: 8 }}>
               {detailPost.submitted && (
                 <button
                   className="t-btn small"
                   onClick={async () => {
-                    if (!confirm(`${detailPost.pairId}조가 설명문을 다시 고칠 수 있게 할까요?`)) return;
+                    if (!confirm(`${shortId(detailPost.pairId)}조가 설명문을 다시 고칠 수 있게 할까요?`)) return;
                     await teacherUpdate({ action: "reopen", kind: "l4", id: detailPost.pairId });
                     await reload();
                   }}

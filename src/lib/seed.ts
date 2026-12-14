@@ -1,20 +1,56 @@
-import type { DB, L3Pair, Pair, Student, Team } from "./types";
+import type { ClassRoom, ClassSettings, DB, L3Pair, Pair, Student, Team } from "./types";
 
-/** 기본 학급 구성: 16명, 2인 1조 8개, 4인 팀 4개 (교사 화면에서 바꿀 수 있음) */
-export function defaultRoster(): { students: Student[]; pairs: Pair[]; teams: Team[] } {
+/** 운영 대상: 2학년 1~5반, 반마다 26명 (결석에 대비해 넉넉히 만든다) */
+export const GRADE = 2;
+export const CLASS_COUNT = 5;
+export const STUDENTS_PER_CLASS = 26;
+
+export function defaultClasses(): ClassRoom[] {
+  return Array.from({ length: CLASS_COUNT }, (_, i) => ({ id: String(i + 1), name: `${GRADE}학년 ${i + 1}반` }));
+}
+
+export function defaultClassSettings(): ClassSettings {
+  return { activeLesson: 0, boardPublished: false, l5TeamOpen: false, l5IndividualClosed: false };
+}
+
+/** 학번: 학년·반·번호. 2학년 1반 1번 = 2101 */
+export function studentCode(cls: string, no: number) {
+  return `${GRADE}${cls}${String(no).padStart(2, "0")}`;
+}
+
+/**
+ * 한 반의 기본 구성. 번호 순서대로 두 명씩 2인 조를 만들고, 두 조를 4인 팀으로 묶는다.
+ * 26명이면 13개 조가 되어 마지막 팀(F팀)만 세 조(6명)가 된다.
+ */
+export function classRoster(cls: string, count = STUDENTS_PER_CLASS): { students: Student[]; pairs: Pair[]; teams: Team[] } {
   const students: Student[] = [];
   const pairs: Pair[] = [];
-  const teamIds = ["A", "B", "C", "D"];
-  for (let p = 1; p <= 8; p++) {
-    const pairId = String(p).padStart(2, "0");
-    pairs.push({ id: pairId, team: teamIds[Math.floor((p - 1) / 2)] });
-    for (let k = 0; k < 2; k++) {
-      const n = (p - 1) * 2 + k + 1;
-      students.push({ code: `S${String(n).padStart(2, "0")}`, pair: pairId });
+  const pairCount = Math.ceil(count / 2);
+  const teamCount = Math.max(1, Math.floor(pairCount / 2));
+  for (let p = 1; p <= pairCount; p++) {
+    const pairId = `${cls}-${String(p).padStart(2, "0")}`;
+    const teamIdx = Math.min(Math.floor((p - 1) / 2), teamCount - 1);
+    pairs.push({ id: pairId, cls, team: `${cls}-${String.fromCharCode(65 + teamIdx)}` });
+    for (let no = (p - 1) * 2 + 1; no <= Math.min(p * 2, count); no++) {
+      students.push({ code: studentCode(cls, no), cls, pair: pairId });
     }
   }
-  const teams = teamIds.map((id) => ({ id, name: `${id}팀` }));
+  const teams = Array.from({ length: teamCount }, (_, i) => {
+    const letter = String.fromCharCode(65 + i);
+    return { id: `${cls}-${letter}`, cls, name: `${letter}팀` };
+  });
   return { students, pairs, teams };
+}
+
+export function defaultRoster() {
+  const out = { students: [] as Student[], pairs: [] as Pair[], teams: [] as Team[] };
+  for (const c of defaultClasses()) {
+    const r = classRoster(c.id);
+    out.students.push(...r.students);
+    out.pairs.push(...r.pairs);
+    out.teams.push(...r.teams);
+  }
+  return out;
 }
 
 /** 3차시가 개발되기 전, 4차시를 시험할 수 있도록 넣는 시연용 3차시 결과 */
@@ -37,16 +73,12 @@ export function demoL3(pairIds: string[]): Record<string, L3Pair> {
 
 export function createSeed(): DB {
   const { students, pairs, teams } = defaultRoster();
+  const classes = defaultClasses();
   return {
-    version: 1,
-    settings: {
-      activeLesson: 1,
-      boardPublished: false,
-      l4MaxTurns: 5,
-      l5TeamOpen: false,
-      l5IndividualClosed: false,
-      l5ShowPreAfterSubmit: false,
-    },
+    version: 2,
+    settings: { l4MaxTurns: 5, l5ShowPreAfterSubmit: false },
+    classes,
+    classSettings: Object.fromEntries(classes.map((c) => [c.id, defaultClassSettings()])),
     students,
     pairs,
     teams,

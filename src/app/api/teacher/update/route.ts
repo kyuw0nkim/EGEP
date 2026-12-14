@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireTeacher, str } from "@/lib/api";
-import { getDb, logEvent, mutate, now, replaceDb } from "@/lib/db";
-import { createSeed, demoL3 } from "@/lib/seed";
-import { EXPERT_IDS, type ExpertId, type Factor, type LessonNo, type Pair, type Settings, type Source, type Student, type Team } from "@/lib/types";
+import { classSettings, getDb, logEvent, mutate, now, replaceDb } from "@/lib/db";
+import { classRoster, createSeed, demoL3 } from "@/lib/seed";
+import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student, type Team } from "@/lib/types";
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
 
@@ -14,46 +14,72 @@ export async function POST(req: Request) {
   if (denied) return denied;
   const body = await readJson<Record<string, unknown>>(req);
   const action = str(body.action, 30);
+  const db0 = getDb();
+  const cls = db0.classes.some((c) => c.id === str(body.cls, 5)) ? str(body.cls, 5) : "";
+  const needsClass = ["settings", "roster", "rosterDefault", "l3"];
+  if (needsClass.includes(action) && !cls) return jsonError("반을 먼저 골라 주세요.");
 
   switch (action) {
     case "settings": {
-      const patch = (body.patch ?? {}) as Partial<Settings>;
+      // 차시 열기·게시판 공개·5차시 단계는 반마다, 질문 수와 1차시 응답 보여주기는 모든 반 공통
+      const patch = (body.patch ?? {}) as Partial<Settings & ClassSettings>;
       mutate((db) => {
         const s = db.settings;
+        const c = classSettings(db, cls);
         if (patch.activeLesson !== undefined && [0, 1, 2, 3, 4, 5].includes(Number(patch.activeLesson))) {
-          s.activeLesson = Number(patch.activeLesson) as LessonNo;
+          // 1·2차시는 한 시간에 함께 진행하므로 2를 받으면 1로 연다.
+          const n = Number(patch.activeLesson) as LessonNo;
+          c.activeLesson = n === 2 ? 1 : n;
         }
-        for (const k of ["boardPublished", "l5TeamOpen", "l5IndividualClosed", "l5ShowPreAfterSubmit"] as const) {
-          if (typeof patch[k] === "boolean") s[k] = patch[k];
+        for (const k of ["boardPublished", "l5TeamOpen", "l5IndividualClosed"] as const) {
+          if (typeof patch[k] === "boolean") c[k] = patch[k];
         }
+        if (typeof patch.l5ShowPreAfterSubmit === "boolean") s.l5ShowPreAfterSubmit = patch.l5ShowPreAfterSubmit;
         if (patch.l4MaxTurns !== undefined) s.l4MaxTurns = Math.min(20, Math.max(1, Number(patch.l4MaxTurns) || 5));
-        logEvent(db, "teacher", "settings", patch as Record<string, unknown>);
+        logEvent(db, "teacher", "settings", { cls, ...(patch as Record<string, unknown>) });
       });
       break;
     }
     case "roster": {
-      // 한 줄에 "학생코드,조,팀"  예: S01,01,A
+      // 고른 반의 명단만 바꾼다. 한 줄에 "학번,조,팀"  예: 2101,01,A
       const lines = str(body.text, 20000).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const students: Student[] = [];
       const pairs = new Map<string, Pair>();
       const teams = new Map<string, Team>();
+      const others = new Set(db0.students.filter((s) => s.cls !== cls).map((s) => s.code));
       for (const [i, line] of lines.entries()) {
         const [code, pair, team] = line.split(/[,\t]/).map((x) => x?.trim() ?? "");
-        if (!code || !pair || !team) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (학생코드,조,팀)`);
+        if (!code || !pair || !team) return jsonError(`${i + 1}번째 줄 형식이 맞지 않습니다: "${line}" (학번,조,팀)`);
         const c = code.toUpperCase();
-        if (students.some((s) => s.code === c)) return jsonError(`학생 코드가 겹칩니다: ${c}`);
-        const prev = pairs.get(pair);
-        if (prev && prev.team !== team) return jsonError(`${pair}조가 서로 다른 팀에 들어 있습니다.`);
-        students.push({ code: c, pair });
-        pairs.set(pair, { id: pair, team });
-        teams.set(team, { id: team, name: `${team}팀` });
+        if (students.some((s) => s.code === c)) return jsonError(`학번이 겹칩니다: ${c}`);
+        if (others.has(c)) return jsonError(`${c}은(는) 다른 반 명단에 있습니다.`);
+        const pairId = `${cls}-${pair.padStart(2, "0")}`;
+        const teamId = `${cls}-${team.toUpperCase()}`;
+        const prev = pairs.get(pairId);
+        if (prev && prev.team !== teamId) return jsonError(`${pair}조가 서로 다른 팀에 들어 있습니다.`);
+        students.push({ code: c, cls, pair: pairId });
+        pairs.set(pairId, { id: pairId, cls, team: teamId });
+        teams.set(teamId, { id: teamId, cls, name: `${team.toUpperCase()}팀` });
       }
       if (!students.length) return jsonError("명단이 비어 있습니다.");
       mutate((db) => {
-        db.students = students;
-        db.pairs = [...pairs.values()].sort((a, b) => a.id.localeCompare(b.id));
-        db.teams = [...teams.values()].sort((a, b) => a.id.localeCompare(b.id));
-        logEvent(db, "teacher", "roster", { students: students.length });
+        const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
+        db.students = [...db.students.filter((s) => s.cls !== cls), ...students];
+        db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...[...pairs.values()].sort(byId)];
+        db.teams = [...db.teams.filter((t) => t.cls !== cls), ...[...teams.values()].sort(byId)];
+        logEvent(db, "teacher", "roster", { cls, students: students.length });
+      });
+      break;
+    }
+    case "rosterDefault": {
+      // 고른 반을 학번 순서 기본 구성(n명)으로 다시 만든다.
+      const count = Math.min(40, Math.max(2, Number(body.count) || 26));
+      const r = classRoster(cls, count);
+      mutate((db) => {
+        db.students = [...db.students.filter((s) => s.cls !== cls), ...r.students];
+        db.pairs = [...db.pairs.filter((p) => p.cls !== cls), ...r.pairs];
+        db.teams = [...db.teams.filter((t) => t.cls !== cls), ...r.teams];
+        logEvent(db, "teacher", "rosterDefault", { cls, count });
       });
       break;
     }
@@ -114,13 +140,15 @@ export async function POST(req: Request) {
     case "l3": {
       const op = str(body.op, 20);
       mutate((db) => {
+        const inClass = new Set(db.pairs.filter((p) => p.cls === cls).map((p) => p.id));
         if (op === "clearDemo") {
-          for (const [k, v] of Object.entries(db.l3)) if (v.demo) delete db.l3[k];
+          for (const [k, v] of Object.entries(db.l3)) if (v.demo && inClass.has(k)) delete db.l3[k];
         } else if (op === "reseedDemo") {
-          const demo = demoL3(db.pairs.map((p) => p.id));
+          const demo = demoL3([...inClass]);
           for (const [k, v] of Object.entries(demo)) if (!db.l3[k]) db.l3[k] = v;
         } else if (op === "edit") {
           const pairId = str(body.pairId, 20);
+          if (!inClass.has(pairId)) return;
           const summaries: Partial<Record<ExpertId, string>> = {};
           const raw = (body.summaries ?? {}) as Record<string, unknown>;
           for (const e of EXPERT_IDS) if (str(raw[e]).trim()) summaries[e] = str(raw[e], 1000);
@@ -130,7 +158,7 @@ export async function POST(req: Request) {
             visited: EXPERT_IDS.filter((e) => summaries[e]),
           };
         }
-        logEvent(db, "teacher", `l3.${op}`);
+        logEvent(db, "teacher", `l3.${op}`, { cls });
       });
       break;
     }

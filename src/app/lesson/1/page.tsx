@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
 import { MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
@@ -56,6 +57,11 @@ export default function Lesson1() {
             <p className="s-pre">{writing.text}</p>
           </div>
           <p className="s-ok">{fmtTime(writing.submittedAt)}에 제출했습니다. 수고했어요!</p>
+          {me.activeLesson === 1 && (
+            <Link href="/lesson/2" className="btn-primary" style={{ display: "block", textAlign: "center", textDecoration: "none", marginTop: 12 }}>
+              이어서 2차시 배경지식 확인하기 →
+            </Link>
+          )}
         </>
       ) : (
         <>

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TeacherCtx, type TeacherState } from "@/components/TeacherContext";
 import { api, usePolling } from "@/lib/client";
 import { LESSON_TITLES } from "@/lib/constants";
+import { setTeacherClass } from "@/lib/teacherApi";
 import { Icon } from "@/components/Icon";
 
 const NAV = [
@@ -20,10 +21,21 @@ const NAV = [
 export default function TeacherLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { data, error, reload } = usePolling<TeacherState>("/api/teacher/state", 5000);
+  // 교사가 보고 있는 반. 새로 고쳐도 유지되도록 브라우저에 기억한다.
+  const [cls, setCls] = useState("1");
+  useEffect(() => {
+    const saved = localStorage.getItem("hl_teacher_cls");
+    if (saved) setCls(saved);
+  }, []);
+  useEffect(() => {
+    setTeacherClass(cls);
+    localStorage.setItem("hl_teacher_cls", cls);
+  }, [cls]);
+  const { data, error, reload } = usePolling<TeacherState>(`/api/teacher/state?cls=${cls}`, 5000);
 
   if (error?.status === 401) return <TeacherLogin onDone={reload} />;
   if (!data) return <div className="t-login">불러오는 중…</div>;
+  const ready = data.cls === cls;
 
   const current = NAV.find((n) => n.href === pathname)?.label ?? "";
 
@@ -45,6 +57,22 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
               <small>TEACHER DASHBOARD</small>
             </span>
           </div>
+          <h6>반 선택</h6>
+          <div className="t-classes" role="radiogroup" aria-label="반 선택">
+            {data.classes.map((c) => (
+              <button
+                key={c.id}
+                role="radio"
+                aria-checked={cls === c.id}
+                className={`t-class${cls === c.id ? " active" : ""}`}
+                onClick={() => setCls(c.id)}
+                title={`${c.name} · ${LESSON_TITLES[c.activeLesson]}`}
+              >
+                {c.id}반
+                <small>{c.activeLesson === 0 ? "대기" : c.activeLesson === 1 ? "1·2" : c.activeLesson}</small>
+              </button>
+            ))}
+          </div>
           <h6>수업 운영</h6>
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className={`t-nav${pathname === n.href ? " active" : ""}`}>
@@ -59,14 +87,16 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         <main className="t-main">
           <div className="t-top">
             <span>
-              연구 수업 / <strong>{current}</strong>
+              {data.classes.find((c) => c.id === data.cls)?.name} / <strong>{current}</strong>
             </span>
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {data.aiMode === "mock" && <span className="chip orange">AI 시연 응답 모드</span>}
               <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
             </span>
           </div>
-          <div className="t-content">{children}</div>
+          <div className="t-content" key={data.cls}>
+            {ready ? children : <p className="t-lead">불러오는 중…</p>}
+          </div>
         </main>
       </div>
     </TeacherCtx.Provider>

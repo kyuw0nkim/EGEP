@@ -82,9 +82,14 @@ export const REVIEW_CHECKS: { key: ReviewCheck; label: string }[] = [
   { key: "evidence", label: "근거 제시" },
 ];
 
+/** "1-01" → "01" (반 번호를 뗀 조·팀 이름) */
+export function shortId(id: string) {
+  return id.includes("-") ? id.slice(id.indexOf("-") + 1) : id;
+}
+
 export const LESSON_TITLES: Record<number, string> = {
   0: "대기",
-  1: "1차시 · 사전 글쓰기",
+  1: "1·2차시 · 사전 글쓰기와 배경지식",
   2: "2차시 · 배경지식 확인",
   3: "3차시 · 전문가 대화",
   4: "4차시 · 공동 탐구",

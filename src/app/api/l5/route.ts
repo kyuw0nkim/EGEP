@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
-import { getDb, logEvent, mutate, now, teamMembers, teamOfPair } from "@/lib/db";
+import { classSettings, getDb, logEvent, mutate, now, teamMembers, teamOfPair } from "@/lib/db";
 import type { Student, TeamFieldKey } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,14 +14,15 @@ function view(s: Student) {
   const submitted = !!individual?.submittedAt;
   const teamId = teamOfPair(db, s.pair);
   const team = db.teams.find((t) => t.id === teamId);
-  const teamOpen = db.settings.l5TeamOpen && submitted;
+  const cs = classSettings(db, s.cls);
+  const teamOpen = cs.l5TeamOpen && submitted;
   return {
     code: s.code,
     individual,
-    individualClosed: db.settings.l5IndividualClosed,
+    individualClosed: cs.l5IndividualClosed,
     // 1차시 응답은 사후 응답을 제출한 뒤, 교사가 허용한 경우에만 보여준다.
     pre: submitted && db.settings.l5ShowPreAfterSubmit ? db.l1[s.code] ?? null : null,
-    teamStageOpen: db.settings.l5TeamOpen,
+    teamStageOpen: cs.l5TeamOpen,
     team: teamOpen
       ? {
           id: teamId,
@@ -43,7 +44,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(5);
+  const blocked = requireActiveLesson(s, 5);
   if (blocked) return blocked;
   const body = await readJson(req);
   const action = str(body.action, 30);
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
 
   if (action === "saveIndividual" || action === "submitIndividual") {
     if (mine?.submittedAt) return jsonError("이미 제출했습니다.", 409);
-    if (db.settings.l5IndividualClosed) return jsonError("개인 응답 제출이 마감되었습니다.", 409);
+    if (classSettings(db, s.cls).l5IndividualClosed) return jsonError("개인 응답 제출이 마감되었습니다.", 409);
     const text = str(body.text);
     const submit = action === "submitIndividual";
     if (submit && text.trim().length < 10) return jsonError("10자 이상 써 주세요.");
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
   }
 
   if (action === "saveTeamField" || action === "submitTeam") {
-    if (!db.settings.l5TeamOpen) return jsonError("아직 협력 논증 단계가 열리지 않았습니다.", 403);
+    if (!classSettings(db, s.cls).l5TeamOpen) return jsonError("아직 협력 논증 단계가 열리지 않았습니다.", 403);
     if (!mine?.submittedAt) return jsonError("개인 응답을 먼저 제출해 주세요.", 403);
     const teamId = teamOfPair(db, s.pair);
     if (db.l5Teams[teamId]?.submittedAt) return jsonError("팀 논증문을 이미 제출했습니다.", 409);

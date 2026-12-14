@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Loading, StudentShell } from "@/components/StudentShell";
 import { useMe } from "@/lib/useMe";
+import { shortId } from "@/lib/constants";
 
 /** 교사가 연 차시로 학생을 보낸다. 대기 중이면 5초마다 다시 확인한다. */
 export default function LessonRouter() {
@@ -26,12 +27,12 @@ export default function LessonRouter() {
         </>
       ) : (
         <>
-          <p className="s-title">{me.code} 학생, 반갑습니다.</p>
+          <p className="s-title">{me.className} {me.code} 학생, 반갑습니다.</p>
           <p className="s-lead">선생님이 오늘의 활동을 열면 자동으로 시작됩니다.</p>
         </>
       )}
       <p className="s-muted">
-        {me.pair}조 · 짝: {me.pairMembers.filter((c) => c !== me.code).join(", ") || "없음"}
+        {shortId(me.pair)}조 · 짝: {me.pairMembers.filter((c) => c !== me.code).join(", ") || "없음"}
       </p>
     </StudentShell>
   );

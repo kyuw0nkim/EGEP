@@ -5,18 +5,26 @@ export const EXPERT_IDS: ExpertId[] = ["politics", "economy", "society"];
 export type LessonNo = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface Student {
-  code: string; // 익명 학생 코드, 예: S01
-  pair: string; // 2인 조 id, 예: "01"
+  code: string; // 학번(학년·반·번호), 예: 2101
+  cls: string; // 반 id, 예: "1"
+  pair: string; // 2인 조 id (반 안에서 유일하도록 반 번호를 붙임), 예: "1-01"
 }
 
 export interface Pair {
-  id: string; // "01"
-  team: string; // 4인 팀 id, 예: "A"
+  id: string; // "1-01"
+  cls: string;
+  team: string; // 4인 팀 id, 예: "1-A"
 }
 
 export interface Team {
-  id: string; // "A"
+  id: string; // "1-A"
+  cls: string;
   name: string; // "A팀"
+}
+
+export interface ClassRoom {
+  id: string; // "1"
+  name: string; // "2학년 1반"
 }
 
 export interface Source {
@@ -33,18 +41,24 @@ export interface Factor {
   category: ExpertId;
 }
 
+/** 모든 반에 똑같이 쓰는 설정 */
 export interface Settings {
+  /** 4차시 전문가별 최대 질문 턴 */
+  l4MaxTurns: number;
+  /** 5차시 개인 응답 제출 후 학생에게 1차시 응답을 보여줄지 */
+  l5ShowPreAfterSubmit: boolean;
+}
+
+/** 반마다 따로 진행하는 설정 */
+export interface ClassSettings {
+  /** 1이면 1·2차시를 한 시간에 함께 연다 */
   activeLesson: LessonNo;
   /** 4차시 설명문 게시판을 학생에게 공개 */
   boardPublished: boolean;
-  /** 4차시 전문가별 최대 질문 턴 */
-  l4MaxTurns: number;
   /** 5차시 4인 협력 논증 단계 열림 */
   l5TeamOpen: boolean;
   /** 5차시 개인 사후 응답 마감 */
   l5IndividualClosed: boolean;
-  /** 5차시 개인 응답 제출 후 학생에게 1차시 응답을 보여줄지 */
-  l5ShowPreAfterSubmit: boolean;
 }
 
 export interface Writing {
@@ -74,7 +88,7 @@ export interface ChatMessage {
   mode: ChatMode;
   expert: ExpertId;
   role: "student" | "expert";
-  /** 학생 발화일 때 입력한 학생 코드 */
+  /** 학생 발화일 때 입력한 학번 */
   author?: string;
   text: string;
   at: string;
@@ -135,14 +149,16 @@ export interface Review {
 
 export interface LogEvent {
   at: string;
-  actor: string; // 학생 코드, "pair:01", "team:A", "teacher"
+  actor: string; // 학번, "pair:1-01", "team:1-A", "teacher"
   type: string;
   data?: Record<string, unknown>;
 }
 
 export interface DB {
-  version: 1;
+  version: 2;
   settings: Settings;
+  classes: ClassRoom[];
+  classSettings: Record<string, ClassSettings>;
   students: Student[];
   pairs: Pair[];
   teams: Team[];

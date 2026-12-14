@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createSeed } from "./seed";
-import type { DB, L4Pair, LogEvent } from "./types";
+import type { ClassSettings, DB, L4Pair, LogEvent } from "./types";
 
 /**
  * 파일 하나(JSON)에 전체 데이터를 저장하는 단순 저장소.
- * 한 학급(수십 명) 규모의 수업과 개발용으로 충분하며,
+ * 다섯 반(130명) 규모의 수업과 개발용으로 충분하며,
  * 이후 Supabase(Postgres)로 옮길 때는 이 파일의 함수만 바꾸면 된다.
  */
 
@@ -17,8 +17,14 @@ function load(): DB {
   try {
     const raw = fs.readFileSync(FILE, "utf8");
     const parsed = JSON.parse(raw) as DB;
-    // 새 필드가 추가된 경우를 위해 기본값과 합친다.
     const seed = createSeed();
+    if (parsed.version !== seed.version) {
+      // 반 구성이 없던 예전 형식(학생 코드 S01 등)은 옮기지 않고 따로 보관한 뒤 새로 시작한다.
+      fs.copyFileSync(FILE, `${FILE}.v${parsed.version ?? 0}.bak`);
+      write(seed);
+      return seed;
+    }
+    // 새 필드가 추가된 경우를 위해 기본값과 합친다.
     return { ...seed, ...parsed, settings: { ...seed.settings, ...parsed.settings } };
   } catch {
     const seed = createSeed();
@@ -84,6 +90,10 @@ export function emptyL4(): L4Pair {
 export function getL4(db: DB, pairId: string): L4Pair {
   if (!db.l4[pairId]) db.l4[pairId] = emptyL4();
   return db.l4[pairId];
+}
+
+export function classSettings(db: DB, cls: string): ClassSettings {
+  return (db.classSettings[cls] ??= { activeLesson: 0, boardPublished: false, l5TeamOpen: false, l5IndividualClosed: false });
 }
 
 export function findStudent(db: DB, code: string) {

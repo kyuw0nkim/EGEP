@@ -34,15 +34,15 @@ export default function StudentLogin() {
           </span>
         </div>
         <p className="s-title">역사 탐구실에 오신 것을 환영합니다</p>
-        <p className="s-lead">선생님께 받은 학생 코드를 입력하세요.</p>
+        <p className="s-lead">학번 네 자리를 입력하세요. 2학년 1반 1번이면 2101입니다.</p>
         <form onSubmit={submit} style={{ display: "grid", gap: 12 }}>
           <label className="sr-only" htmlFor="code">
-            학생 코드
+            학번
           </label>
           <input
             id="code"
             className="s-input"
-            placeholder="학생 코드 입력 (예: S01)"
+            placeholder="학번 입력 (예: 2101)" inputMode="numeric"
             value={code}
             onChange={(e) => setCode(e.target.value)}
             autoComplete="off"

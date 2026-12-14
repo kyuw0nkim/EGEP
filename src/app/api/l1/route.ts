@@ -15,7 +15,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(1);
+  const blocked = requireActiveLesson(s, 1);
   if (blocked) return blocked;
   const body = await readJson(req);
   const action = str(body.action, 20);

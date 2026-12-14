@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { EXPERTS, L4_GUIDE, L4_STEPS, WW2_QUESTION } from "@/lib/constants";
+import { EXPERTS, L4_GUIDE, L4_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
 import { api, fmtTime, saveLabel, useAutosave } from "@/lib/client";
 import { factorLabel, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
@@ -129,7 +129,7 @@ export default function Lesson4() {
       <div className="s-between" style={{ marginTop: 10 }}>
         <span className="s-muted">{saveLabel(autosave.status)}</span>
         <span className="s-muted">
-          {view.pairId}조 · {view.members.join(", ")}
+          {shortId(view.pairId)}조 · {view.members.join(", ")}
           {view.aiMode === "mock" ? " · 시연 응답 모드" : ""}
         </span>
       </div>
@@ -611,7 +611,7 @@ function StepWrap({ view, l4, texts, edit, act, busy, submitted }: StepProps) {
 
   async function copy() {
     const text = [
-      `[${view.pairId}조 4차시 탐구 결과]`,
+      `[${shortId(view.pairId)}조 4차시 탐구 결과]`,
       `처음 생각: ${view.l3?.firstThought ?? ""}`,
       `최종 공동 설명문: ${finalText}`,
       `새롭게 고려한 관점: ${texts.reflection}`,
@@ -686,7 +686,7 @@ function Board() {
         <div key={p.pairId} className="s-box">
           <div className="s-between">
             <strong>
-              {p.pairId}조{p.mine ? " (우리 조)" : ""}
+              {shortId(p.pairId)}조{p.mine ? " (우리 조)" : ""}
             </strong>
             <span>
               {p.tags.map((t) => (

@@ -3,12 +3,12 @@ import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
 import { aiMode, expertChatReply, expertDraftReview } from "@/lib/ai";
 import { nextReviewer } from "@/lib/logic";
-import { getDb, getL4, logEvent, mutate, newId, now, pairMembers } from "@/lib/db";
+import { classSettings, getDb, getL4, logEvent, mutate, newId, now, pairMembers } from "@/lib/db";
 import { EXPERT_IDS, type ChatMessage, type ExpertId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function view(pairId: string) {
+function view(pairId: string, cls: string) {
   const db = getDb();
   return {
     pairId,
@@ -18,7 +18,7 @@ function view(pairId: string) {
     factors: db.factors,
     sources: db.sources.map((s) => ({ id: s.id, title: s.title, expert: s.expert })),
     maxTurns: db.settings.l4MaxTurns,
-    boardPublished: db.settings.boardPublished,
+    boardPublished: classSettings(db, cls).boardPublished,
     aiMode: aiMode(),
   };
 }
@@ -26,7 +26,7 @@ function view(pairId: string) {
 export async function GET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  return NextResponse.json(view(s.pair));
+  return NextResponse.json(view(s.pair, s.cls));
 }
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
@@ -34,7 +34,7 @@ const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT
 export async function POST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
-  const blocked = requireActiveLesson(4);
+  const blocked = requireActiveLesson(s, 4);
   if (blocked) return blocked;
 
   const body = await readJson(req);
@@ -194,5 +194,5 @@ export async function POST(req: Request) {
     default:
       return jsonError("알 수 없는 요청입니다.");
   }
-  return NextResponse.json(view(pairId));
+  return NextResponse.json(view(pairId, s.cls));
 }

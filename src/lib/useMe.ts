@@ -6,6 +6,8 @@ import { usePolling } from "./client";
 
 export interface Me {
   code: string;
+  cls: string;
+  className: string;
   pair: string;
   pairMembers: string[];
   team: string;

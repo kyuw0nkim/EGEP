@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { useTeacher } from "@/components/TeacherContext";
-import { EXPERTS, LESSON_TITLES } from "@/lib/constants";
+import { EXPERTS, LESSON_TITLES, shortId } from "@/lib/constants";
 import { teacherUpdate } from "@/lib/teacherApi";
 import { EXPERT_IDS, type ExpertId, type LessonNo, type Source } from "@/lib/types";
 
 /** T0 수업 설정: 진행 차시, 명단, 사료, 요인, 문항, 사례 자료 */
 export default function TeacherSetup() {
   const { state, reload } = useTeacher();
+  const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
   const [msg, setMsg] = useState<{ key: string; text: string; error?: boolean } | null>(null);
 
   async function run(key: string, body: Record<string, unknown>, ok = "저장했습니다.") {
@@ -30,13 +31,13 @@ export default function TeacherSetup() {
       <p className="t-lead">학생 화면에 열 차시를 고르고, 명단·사료·문항을 준비합니다.</p>
 
       <section className="t-card">
-        <h3 style={{ marginTop: 0 }}>학생 화면에 열 차시</h3>
+        <h3 style={{ marginTop: 0 }}>{className} 학생 화면에 열 차시</h3>
         <div className="t-toolbar">
-          {([0, 1, 2, 3, 4, 5] as LessonNo[]).map((n) => (
+          {([0, 1, 3, 4, 5] as LessonNo[]).map((n) => (
             <button
               key={n}
               className={`t-btn${state.settings.activeLesson === n ? " primary" : ""}`}
-              onClick={() => run("lesson", { action: "settings", patch: { activeLesson: n } }, `${LESSON_TITLES[n]}을(를) 열었습니다.`)}
+              onClick={() => run("lesson", { action: "settings", patch: { activeLesson: n } }, `${className}에 ${LESSON_TITLES[n]}을(를) 열었습니다.`)}
             >
               {LESSON_TITLES[n]}
             </button>
@@ -44,11 +45,18 @@ export default function TeacherSetup() {
           {note("lesson")}
         </div>
         <p style={{ fontSize: 13, color: "var(--t-muted)", margin: 0 }}>
-          학생은 학생 코드로 입장하면 여기서 연 차시 화면으로 이동합니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
+          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1·2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시 화면은 아직 개발 전이라 학생에게는 준비 중 안내가 보입니다.
         </p>
+        <div className="t-pills" style={{ marginTop: 12 }}>
+          {state.classes.map((c) => (
+            <span key={c.id} className={`chip ${c.activeLesson ? "blue" : "gray"}`}>
+              {c.name}: {LESSON_TITLES[c.activeLesson]}
+            </span>
+          ))}
+        </div>
       </section>
 
-      <Roster run={run} note={note} />
+      <Roster key={state.students.map((s) => s.code + s.pair).join()} run={run} note={note} />
       <L3Records run={run} note={note} />
       <Sources run={run} note={note} />
 
@@ -72,7 +80,7 @@ export default function TeacherSetup() {
       <CaseMaterial run={run} note={note} />
 
       <section className="t-card t-section">
-        <h3 style={{ marginTop: 0 }}>4차시 설정</h3>
+        <h3 style={{ marginTop: 0 }}>4차시 설정 (모든 반 공통)</h3>
         <label className="t-switch">
           전문가별 최대 질문 수
           <input
@@ -90,7 +98,7 @@ export default function TeacherSetup() {
 
       <section className="t-card t-section" style={{ borderColor: "var(--t-danger-line)" }}>
         <h3 style={{ marginTop: 0 }}>전체 초기화</h3>
-        <p style={{ fontSize: 14, color: "var(--t-muted)" }}>모든 학생 기록과 설정을 지우고 처음 상태로 돌립니다. 먼저 데이터를 내려받아 두세요.</p>
+        <p style={{ fontSize: 14, color: "var(--t-muted)" }}>다섯 반의 모든 학생 기록과 설정을 지우고 처음 상태(1~5반, 반마다 26명)로 돌립니다. 먼저 데이터를 내려받아 두세요.</p>
         <button
           className="t-btn danger"
           onClick={() => {
@@ -111,21 +119,35 @@ type Note = (key: string) => React.ReactNode;
 
 function Roster({ run, note }: { run: Run; note: Note }) {
   const { state } = useTeacher();
+  const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
   const [text, setText] = useState(() =>
-    state.students.map((s) => `${s.code},${s.pair},${state.pairs.find((p) => p.id === s.pair)?.team ?? ""}`).join("\n"),
+    state.students.map((s) => `${s.code},${shortId(s.pair)},${shortId(state.pairs.find((p) => p.id === s.pair)?.team ?? "")}`).join("\n"),
   );
+  const [count, setCount] = useState(26);
   return (
     <section className="t-card t-section">
-      <h3 style={{ marginTop: 0 }}>학급 명단</h3>
+      <h3 style={{ marginTop: 0 }}>{className} 명단 ({state.students.length}명)</h3>
       <div className="t-grid2">
         <div>
           <p style={{ fontSize: 13, color: "var(--t-muted)", marginTop: 0 }}>
-            한 줄에 &lsquo;학생코드,조,팀&rsquo;. 같은 조 두 명은 3·4차시에 함께 탐구하고, 같은 팀의 두 조는 5차시에 4인 집단이 됩니다. 실명 대신 익명 코드를 써 주세요.
+            한 줄에 &lsquo;학번,조,팀&rsquo; (예: 2101,01,A). 학번은 학교에서 쓰는 학년·반·번호 네 자리입니다. 같은 조 두 명은 3·4차시에 함께 탐구하고, 같은 팀의 조들은 5차시에 4인 집단이 됩니다. 결석생이 있으면 조와 팀을 여기서 바꿔 주세요.
           </p>
           <textarea className="t-textarea" style={{ minHeight: 220, fontFamily: "monospace" }} value={text} onChange={(e) => setText(e.target.value)} />
           <div className="t-toolbar" style={{ marginTop: 8 }}>
             <button className="t-btn primary" onClick={() => run("roster", { action: "roster", text })}>
               명단 저장
+            </button>
+            <span style={{ fontSize: 13, color: "var(--t-muted)" }}>또는 번호 순서대로</span>
+            <input className="t-input" type="number" min={2} max={40} style={{ width: 70 }} value={count} onChange={(e) => setCount(Number(e.target.value))} aria-label="학생 수" />
+            <button
+              className="t-btn"
+              onClick={() => {
+                if (confirm(`${className} 명단을 ${count}명 기본 구성(번호 순서 2인 조, 두 조씩 한 팀)으로 다시 만듭니다. 계속할까요?`)) {
+                  void run("roster", { action: "rosterDefault", count }, "기본 구성으로 다시 만들었습니다.");
+                }
+              }}
+            >
+              명으로 다시 만들기
             </button>
             {note("roster")}
           </div>
@@ -142,8 +164,8 @@ function Roster({ run, note }: { run: Run; note: Note }) {
             <tbody>
               {state.pairs.map((p) => (
                 <tr key={p.id}>
-                  <td>{p.team}팀</td>
-                  <td>{p.id}조</td>
+                  <td>{shortId(p.team)}팀</td>
+                  <td>{shortId(p.id)}조</td>
                   <td>
                     {state.students
                       .filter((s) => s.pair === p.id)
@@ -204,7 +226,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
             return (
               <tr key={p.id}>
                 <td>
-                  {p.id}조 {r?.demo && <span className="chip gray">시연</span>}
+                  {shortId(p.id)}조 {r?.demo && <span className="chip gray">시연</span>}
                 </td>
                 <td>{r?.firstThought ?? <span style={{ color: "var(--t-faint)" }}>없음</span>}</td>
                 {EXPERT_IDS.map((e) => (
@@ -224,7 +246,7 @@ function L3Records({ run, note }: { run: Run; note: Note }) {
       </table>
       {editing && (
         <div className="t-card" style={{ marginTop: 12, background: "var(--t-subtle)" }}>
-          <h4 style={{ marginTop: 0 }}>{editing}조 3차시 기록</h4>
+          <h4 style={{ marginTop: 0 }}>{shortId(editing)}조 3차시 기록</h4>
           <label className="t-field">
             <span>공동 첫 생각</span>
             <textarea className="t-textarea" style={{ minHeight: 60 }} value={form.firstThought} onChange={(e) => setForm({ ...form, firstThought: e.target.value })} />
