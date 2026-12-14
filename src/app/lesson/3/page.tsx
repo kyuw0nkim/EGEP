@@ -425,17 +425,17 @@ function StepChat({ view, l3, act, busy, preview, author, setAuthor, submitted, 
             질문 {asked}/{view.maxTurns}
           </span>
         </div>
-        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${e.name} 연구자와 나눈 대화`} tabIndex={0}>
+        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${e.name} ${e.honorific}와 나눈 대화`} tabIndex={0}>
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${e.name} 연구자`}</div>
+              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${e.name} ${e.honorific}`}</div>
               {m.role === "expert" ? studentAnswer(m.text) : m.text}
               {m.role === "expert" && <EvidenceCards msg={m} view={view} author={author} />}
             </div>
           ))}
           {preview?.action === "chat" && preview.expert === expert ? (
             <div className="s-msg expert">
-              <div className="who">{EXPERTS[expert].name} · 작성 중</div>
+              <div className="who">{EXPERTS[expert].name} {EXPERTS[expert].honorific} · 작성 중</div>
               {studentAnswer(preview.text, true)}
             </div>
           ) : busy && (
@@ -498,7 +498,7 @@ function StepSummary({ view, l3, texts, edit, author, setAuthor, submitted, go, 
     <>
       <p className="s-kicker">STEP 04 한 줄 정리</p>
       <h1 className="s-title">
-        <ExpertIcon id={expert} /> {e.name} 연구자의 설명을 한 줄로
+        <ExpertIcon id={expert} /> {e.name} {e.honorific}의 설명을 한 줄로
       </h1>
       <p className="s-lead">대화를 떠올리며 각자 한 문장으로 정리하세요. 두 사람의 문장은 4차시 관점 비교 표에 함께 들어가요.</p>
       {asked === 0 ? (
