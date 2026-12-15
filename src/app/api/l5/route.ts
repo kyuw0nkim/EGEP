@@ -3,6 +3,7 @@ import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
 import { classSettings, getDb, logEvent, mutate, now } from "@/lib/db";
 import type { ArgumentFieldKey, Student } from "@/lib/types";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
@@ -27,13 +28,13 @@ async function view(s: Student) {
   };
 }
 
-export async function GET() {
+async function handleGET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   return NextResponse.json(await view(s));
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const blocked = await requireActiveLesson(s, 5);
@@ -73,3 +74,6 @@ export async function POST(req: Request) {
   }
   return jsonError("알 수 없는 요청입니다.");
 }
+
+export const GET = withErrors(handleGET);
+export const POST = withErrors(handlePOST);

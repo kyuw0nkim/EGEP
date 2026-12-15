@@ -3,11 +3,12 @@ import { jsonError } from "@/lib/auth";
 import { requireStudent } from "@/lib/api";
 import { classSettings, getDb } from "@/lib/db";
 import { perspectiveTags } from "@/lib/logic";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
 /** 교사가 공개한 경우에만, 제출한 조가 다른 조의 설명문을 읽는다. */
-export async function GET() {
+async function handleGET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const db = await getDb();
@@ -22,3 +23,5 @@ export async function GET() {
     .filter(Boolean);
   return NextResponse.json({ posts });
 }
+
+export const GET = withErrors(handleGET);

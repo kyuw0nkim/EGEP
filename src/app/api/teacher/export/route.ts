@@ -7,11 +7,12 @@ import { getCard } from "@/lib/cards";
 import { getDb, getEvents } from "@/lib/db";
 import { factorLabel, l3Asked, perspectiveTags } from "@/lib/logic";
 import { EXPERT_IDS } from "@/lib/types";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
 /** 연구용 내보내기. ?kind=students|l2|l3|l3-messages|l3-cards|l4|l4-messages|l4-drafts|l5-arguments|events|json */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
   const kind = new URL(req.url).searchParams.get("kind") ?? "students";
@@ -287,3 +288,5 @@ export async function GET(req: Request) {
 function stamp() {
   return new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
 }
+
+export const GET = withErrors(handleGET);

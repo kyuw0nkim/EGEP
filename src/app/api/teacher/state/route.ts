@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireTeacher } from "@/lib/api";
 import { aiInfo, aiMode } from "@/lib/ai";
 import { classSettings, countEvents, getDb } from "@/lib/db";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ const pick = <T,>(rec: Record<string, T>, keys: Set<string>) =>
   Object.fromEntries(Object.entries(rec).filter(([k]) => keys.has(k))) as Record<string, T>;
 
 /** 교사 화면용 상태. ?cls=1 로 고른 반의 학생, 조, 기록만 돌려준다. */
-export async function GET(req: Request) {
+async function handleGET(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
   const db = await getDb();
@@ -45,3 +46,5 @@ export async function GET(req: Request) {
     aiStatus: db.aiStatus ?? null,
   });
 }
+
+export const GET = withErrors(handleGET);

@@ -8,6 +8,7 @@ import { EXPERTS } from "@/lib/constants";
 import { classSettings, getL3Student, logEvent, newId, now, recordAi, syncL3Pair } from "@/lib/db";
 import { l3Asked, l3Ready } from "@/lib/logic";
 import { EXPERT_IDS, type ChatMessage, type DB, type ExpertId } from "@/lib/types";
+import { withErrors } from "@/lib/route";
 
 /**
  * 3차시 전문가 대화. 1인 학습이라 모든 기록은 입장한 학생 한 명의 것이다.
@@ -33,14 +34,14 @@ function view(db: DB, code: string) {
   return { me: code, l3, cards, maxTurns: db.settings.l3MaxTurns, aiMode: aiMode() };
 }
 
-export async function GET() {
+async function handleGET() {
   const session = await lessonSession();
   if (!session) return jsonError("학번으로 다시 입장해 주세요.", 401);
   const { db, student: s } = session;
   return NextResponse.json(view(db, s.code));
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await lessonSession();
   if (!session) return jsonError("학번으로 다시 입장해 주세요.", 401);
   const { db, student: s, mutate } = session;
@@ -219,3 +220,6 @@ export async function POST(req: Request) {
     return NextResponse.json(view(db, code));
   });
 }
+
+export const GET = withErrors(handleGET);
+export const POST = withErrors(handlePOST);

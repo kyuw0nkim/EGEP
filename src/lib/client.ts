@@ -44,8 +44,13 @@ export async function api<T = unknown>(path: string, body?: unknown, onText?: (v
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error((data as { error?: string }).error || "요청을 처리하지 못했습니다.") as Error & { status?: number };
+    const { error, detail } = data as { error?: string; detail?: string };
+    const err = new Error(error || `서버에서 요청을 처리하지 못했습니다 (오류 ${res.status}). 잠시 후 다시 시도해 주세요.`) as Error & {
+      status?: number;
+      detail?: string;
+    };
     err.status = res.status;
+    err.detail = detail;
     throw err;
   }
   return data as T;
@@ -54,7 +59,7 @@ export async function api<T = unknown>(path: string, body?: unknown, onText?: (v
 /** 주기적으로 다시 불러오는 조회 훅 */
 export function usePolling<T>(path: string, intervalMs = 5000) {
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<(Error & { status?: number }) | null>(null);
+  const [error, setError] = useState<(Error & { status?: number; detail?: string }) | null>(null);
   const reload = useCallback(async () => {
     try {
       setData(await api<T>(path));

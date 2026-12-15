@@ -6,6 +6,7 @@ import { aiMode, expertChatReply, expertDraftReview, explainAiError, type Expert
 import { nextReviewer } from "@/lib/logic";
 import { classSettings, getL4, logEvent, newId, now, pairMembers, recordAi } from "@/lib/db";
 import { EXPERT_IDS, type DB, type ChatMessage, type ExpertId } from "@/lib/types";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 // 전문가(AI) 응답을 기다리는 동안 서버리스 함수가 끊기지 않도록 한다.
@@ -34,7 +35,7 @@ function view(db: DB, pairId: string, cls: string) {
   };
 }
 
-export async function GET() {
+async function handleGET() {
   const session = await lessonSession();
   if (!session) return jsonError("학번으로 다시 입장해 주세요.", 401);
   const { db, student: s } = session;
@@ -57,7 +58,7 @@ async function aiFailed(mutate: (fn: (d: DB) => void) => Promise<void>, err: unk
   return jsonError(why.student, 502);
 }
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const session = await lessonSession();
   if (!session) return jsonError("학번으로 다시 입장해 주세요.", 401);
   const { db, student: s } = session;
@@ -248,3 +249,6 @@ export async function POST(req: Request) {
     return NextResponse.json(view(db, pairId, s.cls));
   });
 }
+
+export const GET = withErrors(handleGET);
+export const POST = withErrors(handlePOST);
