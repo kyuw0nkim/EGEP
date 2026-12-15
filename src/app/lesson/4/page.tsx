@@ -10,6 +10,7 @@ import { factorLabel, l3Lines, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
 import { EXPERT_IDS, type ExpertId, type Factor, type ChatMessage, type L3Pair, type L3Text, type L4Pair } from "@/lib/types";
 import { Icon } from "@/components/Icon";
+import { studentAnswer } from "@/lib/studentAnswer";
 
 const BADGE = "4차시 공동 탐구";
 
@@ -49,6 +50,7 @@ export default function Lesson4() {
   const [texts, setTexts] = useState<Record<TextField, string>>({ question: "", comparisonNote: "", draft: "", reflection: "" });
   const [author, setAuthor] = useState("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{expert:unknown; action:unknown; text:string} | null>(null);
   const [busy, setBusy] = useState(false);
   // 저장할 칸(field)은 값과 함께 저장소에 보관되므로, 칸을 옮겨도 다른 칸에 잘못 저장되지 않는다.
   const autosave = useAutosave(async (value, field) => {
@@ -73,17 +75,22 @@ export default function Lesson4() {
   const submitted = !!l4.submittedAt;
 
   async function act(body: Record<string, unknown>) {
+    if (busy) return false;
+    const stream = body.action === "chat" || body.action === "review"
+      ? (text:string) => setPreview({expert:body.expert,action:body.action,text})
+      : undefined;
     setBusy(true);
     setError("");
     try {
       await autosave.flush();
-      const v = await api<L4View>("/api/l4", body);
+      const v = await api<L4View>("/api/l4", body, stream);
       setView(v);
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      setPreview(null);
       setBusy(false);
     }
   }
@@ -109,7 +116,7 @@ export default function Lesson4() {
     submitted,
   ];
 
-  const common = { view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep };
+  const common = { view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep };
 
   return (
     <StudentShell badge={BADGE} code={me.code}>
@@ -161,6 +168,7 @@ interface StepProps {
   edit: (field: TextField, value: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
+  preview: {expert:unknown; action:unknown; text:string} | null;
   author: string;
   setAuthor: (c: string) => void;
   submitted: boolean;
@@ -210,8 +218,8 @@ function L3Talks({ view }: { view: L4View }) {
                   <div className="s-chat" style={{ maxHeight: 360 }}>
                     {msgs.map((m) => (
                       <div key={m.id} className={`s-msg ${m.role}`}>
-                        <div className="who">{m.role === "student" ? `${code} 질문` : `${EXPERTS[e].name} 연구자`}</div>
-                        {m.text}
+                        <div className="who">{m.role === "student" ? `${code} 질문` : `${EXPERTS[e].name} ${EXPERTS[e].honorific}`}</div>
+                        {m.role === "expert" ? studentAnswer(m.text) : m.text}
                       </div>
                     ))}
                   </div>
@@ -294,7 +302,7 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
 }
 
 /* ② 관점 비교 */
-function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep }: StepProps) {
+function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep }: StepProps) {
   const [expert, setExpert] = useState<ExpertId>("politics");
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
@@ -304,7 +312,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
 
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [messages.length, expert]);
+  }, [messages.length, expert, preview]);
 
   async function send() {
     const ok = await act({ action: "chat", expert, text: input, author });
@@ -361,12 +369,12 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
           {EXPERT_IDS.map((id) => {
             const used = l4.messages.filter((m) => m.mode === "l4-compare" && m.expert === id && m.role === "student").length;
             return (
-              <button key={id} className={`s-expert${expert === id ? " selected" : ""}`} onClick={() => setExpert(id)} aria-pressed={expert === id}>
+              <button key={id} className={`s-expert${expert === id ? " selected" : ""}`} disabled={busy} onClick={() => setExpert(id)} aria-pressed={expert === id}>
                 <div>
                   <ExpertIcon id={id} />
                 </div>
                 <div className="name">{EXPERTS[id].label}</div>
-                <div className="sub">{EXPERTS[id].name}</div>
+                <div className="sub">{EXPERTS[id].name} {EXPERTS[id].honorific}</div>
                 <div className="sub">
                   질문 {used}/{view.maxTurns}
                 </div>
@@ -386,15 +394,20 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
           </div>
           <span className="s-chip">AI 전문가</span>
         </div>
-        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${EXPERTS[expert].name} 전문가와 나눈 대화`} tabIndex={0}>
+        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${EXPERTS[expert].name} ${EXPERTS[expert].honorific}와 나눈 대화`} tabIndex={0}>
           {messages.length === 0 && <p className="s-muted">아직 대화가 없습니다. 두 사람이 상의한 질문을 보내 보세요.</p>}
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${EXPERTS[m.expert].name} 전문가`}</div>
+              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${EXPERTS[m.expert].name} ${EXPERTS[m.expert].honorific}`}</div>
               {m.text}
             </div>
           ))}
-          {busy && (
+          {preview?.action === "chat" && preview.expert === expert ? (
+            <div className="s-msg expert">
+              <div className="who">{EXPERTS[expert].name} {EXPERTS[expert].honorific} · 작성 중</div>
+              {preview.text}
+            </div>
+          ) : busy && (
             <div className="s-typing" role="status">
               <span className="sr-only">전문가가 답을 쓰는 중…</span>
               <i aria-hidden />
@@ -607,7 +620,7 @@ function StepLink({ view, l4, act, busy, submitted, goStep }: StepProps) {
 }
 
 /* ④ 공동 글쓰기 */
-function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submitted, goStep }: StepProps) {
+function StepWrite({ view, l4, texts, edit, act, busy, preview, author, setAuthor, submitted, goStep }: StepProps) {
   const reviewer = nextReviewer(l4);
   const reviews = l4.messages.filter((m) => m.mode === "l4-review" && m.role === "expert");
   const order = l4.ranking.length === 3 ? [l4.ranking[2], l4.ranking[1]] : [];
@@ -666,7 +679,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
                 <div key={id} className="s-box">
                   <div className="s-between">
                     <strong>
-                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} {EXPERTS[id].label} 전문가
+                      {i + 1}. <ExpertIcon id={id} /> {EXPERTS[id].name} {EXPERTS[id].title}
                       <span className="s-muted"> ({i === 0 ? "3위" : "2위"} 관점)</span>
                     </strong>
                     {r ? <span className="s-chip ok">검토 받음</span> : <span className="s-chip">대기</span>}
@@ -677,6 +690,9 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
                       {r.text}
                     </div>
                   )}
+                  {preview?.action === "review" && preview.expert === id && (
+                    <div className="s-msg expert" role="status">{preview.text}</div>
+                  )}
                   {!r && reviewer === id && !submitted && (
                     <div className="s-between" style={{ marginTop: 10 }}>
                       <AuthorToggle members={view.members} author={author} setAuthor={setAuthor} />
@@ -685,7 +701,7 @@ function StepWrite({ view, l4, texts, edit, act, busy, author, setAuthor, submit
                         disabled={busy || texts.draft.trim().length < 30}
                         onClick={() => act({ action: "review", expert: id, author })}
                       >
-                        {busy ? "검토 중…" : `${EXPERTS[id].name} 전문가에게 보여주기`}
+                        {busy ? "검토 중…" : `${EXPERTS[id].name} ${EXPERTS[id].honorific}에게 보여주기`}
                       </button>
                     </div>
                   )}

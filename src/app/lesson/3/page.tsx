@@ -1,5 +1,6 @@
 "use client";
 
+import { studentAnswer } from "@/lib/studentAnswer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
 import { EXPERTS, L3_GUIDE, L3_STEPS, WW2_QUESTION } from "@/lib/constants";
@@ -34,6 +35,7 @@ export default function Lesson3() {
   const [texts, setTexts] = useState<Record<SaveKey, string>>({});
   const seeded = useRef(new Set<SaveKey>());
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{expert:unknown; action:unknown; text:string} | null>(null);
   const [busy, setBusy] = useState(false);
 
   const autosave = useAutosave(async (value, key) => {
@@ -81,18 +83,23 @@ export default function Lesson3() {
   const chatStarted = (l3?.messages ?? []).some((m) => m.role === "student");
 
   async function act(body: Record<string, unknown>) {
+    if (busy) return false;
+    const stream = body.action === "chat" || body.action === "review"
+      ? (text:string) => setPreview({expert:body.expert,action:body.action,text})
+      : undefined;
     setBusy(true);
     setError("");
     try {
       await autosave.flush();
-      absorb(await api<L3View>("/api/l3", body));
+      absorb(await api<L3View>("/api/l3", body, stream));
       return true;
     } catch (e) {
       setError((e as Error).message);
       return false;
     } finally {
+      setPreview(null);
       setBusy(false);
-      }
+    }
   }
 
   function edit(key: SaveKey, value: string) {
@@ -124,7 +131,7 @@ export default function Lesson3() {
   const met = EXPERT_IDS.filter((e) => l3Asked(l3, e) > 0);
   const done = [hasFirst, met.length > 0, met.length === 3, l3 ? !l3Ready(l3) : false, submitted];
 
-  const common = { view, l3, texts, edit, act, busy, submitted, go, openExpert, expert, chatStarted };
+  const common = { view, l3, texts, edit, act, busy, preview, submitted, go, openExpert, expert, chatStarted };
 
   return (
     <StudentShell badge={BADGE} code={me.code}>
@@ -183,6 +190,7 @@ interface StepProps {
   edit: (key: SaveKey, value: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
+  preview: { expert: unknown; action: unknown; text: string } | null;
   submitted: boolean;
   go: (n: number, e?: ExpertId) => Promise<void>;
   openExpert: (e: ExpertId) => Promise<void>;
@@ -285,6 +293,12 @@ function EvidenceCards({ msg, view }: { msg: ChatMessage; view: L3View }) {
   const ids = msg.cards ?? [];
   if (!ids.length) return null;
 
+  const sources = new Map<string, string[]>();
+  for (const id of ids) {
+    const title = view.cards[id]?.sourceShort;
+    if (title) sources.set(title, [...(sources.get(title) ?? []), id]);
+  }
+
   function toggle(id: string) {
     const opened = open[id];
     if (opened) {
@@ -303,11 +317,15 @@ function EvidenceCards({ msg, view }: { msg: ChatMessage; view: L3View }) {
   return (
     <div className="l3-cards">
       <div className="l3-cards-row">
-        <span className="s-hint">근거 카드</span>
-        {ids.map((id) => (
-          <button key={id} className={`l3-cardref${open[id] ? " open" : ""}`} aria-expanded={!!open[id]} onClick={() => toggle(id)}>
-            {id}
-            {view.cards[id] && <span className="src"> {view.cards[id].sourceShort}</span>}
+        <span className="s-hint">사료 출처</span>
+        {Array.from(sources, ([title, group]) => (
+          <button
+            key={title}
+            className={open[group[0]] ? "l3-cardref open" : "l3-cardref"}
+            aria-expanded={!!open[group[0]]}
+            onClick={() => group.forEach(toggle)}
+          >
+            {title}
           </button>
         ))}
       </div>
@@ -318,7 +336,7 @@ function EvidenceCards({ msg, view }: { msg: ChatMessage; view: L3View }) {
           return (
             <div key={id} className="l3-card">
               <div className="head">
-                <strong>{c.id}</strong> {c.sourceShort}, {c.page}
+                <strong>{c.sourceShort}</strong>, {c.page}
               </div>
               <div className="tag">{c.tag}</div>
               <p>{c.summary}</p>
@@ -330,7 +348,7 @@ function EvidenceCards({ msg, view }: { msg: ChatMessage; view: L3View }) {
 }
 
 /* ③ 전문가와 대화 */
-function StepChat({ view, l3, act, busy, submitted, go, expert }: StepProps & { expert: ExpertId }) {
+function StepChat({ view, l3, act, busy, preview, submitted, go, expert }: StepProps & { expert: ExpertId }) {
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
   const messages = (l3?.messages ?? []).filter((m) => m.expert === expert);
@@ -340,7 +358,7 @@ function StepChat({ view, l3, act, busy, submitted, go, expert }: StepProps & { 
 
   useEffect(() => {
     chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [messages.length, expert, busy]);
+  }, [messages.length, expert, busy, preview]);
 
   async function send() {
     const ok = await act({ action: "chat", expert, text: input });
@@ -362,15 +380,20 @@ function StepChat({ view, l3, act, busy, submitted, go, expert }: StepProps & { 
             질문 {asked}/{view.maxTurns}
           </span>
         </div>
-        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${e.name} 연구자와 나눈 대화`} tabIndex={0}>
+        <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${e.name} ${e.honorific}와 나눈 대화`} tabIndex={0}>
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? "나의 질문" : `${e.name} 연구자`}</div>
-              {m.text}
+              <div className="who">{m.role === "student" ? "나의 질문" : `${e.name} ${e.honorific}`}</div>
+              {m.role === "expert" ? studentAnswer(m.text) : m.text}
               {m.role === "expert" && <EvidenceCards msg={m} view={view} />}
             </div>
           ))}
-          {busy && (
+          {preview?.action === "chat" && preview.expert === expert ? (
+            <div className="s-msg expert">
+              <div className="who">{EXPERTS[expert].name} {EXPERTS[expert].honorific} · 작성 중</div>
+              {studentAnswer(preview.text, true)}
+            </div>
+          ) : busy && (
             <div className="s-typing" role="status">
               <span className="sr-only">전문가가 답을 쓰는 중…</span>
               <i aria-hidden />
@@ -429,7 +452,7 @@ function StepSummary({ l3, texts, edit, submitted, go, expert }: StepProps & { e
     <>
       <p className="s-kicker">STEP 04 한 줄 정리</p>
       <h1 className="s-title">
-        <ExpertIcon id={expert} /> {e.name} 연구자의 설명을 한 줄로
+        <ExpertIcon id={expert} /> {e.name} {e.honorific}의 설명을 한 줄로
       </h1>
       <p className="s-lead">대화를 떠올리며 한 문장으로 정리하세요. 내 문장은 4차시에 짝의 문장과 함께 관점 비교 표에 들어가요.</p>
       {asked === 0 ? (

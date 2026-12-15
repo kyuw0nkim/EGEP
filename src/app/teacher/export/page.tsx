@@ -6,7 +6,7 @@ const ITEMS = [
   { kind: "students", label: "학생별 1차시, 5차시 응답과 연구자 검토", rq: "RQ1" },
   { kind: "l2", label: "2차시 배경지식 확인 응답", rq: "" },
   { kind: "l3", label: "3차시 학생별 첫 생각과 전문가별 한 줄 정리", rq: "" },
-  { kind: "l3-messages", label: "3차시 전문가 대화 로그 (인용 카드, 근거 없음, 답 거절 표시)", rq: "" },
+  { kind: "l3-messages", label: "3차시 전문가 대화 로그 (인용 카드, 사료 인용 없음, 답 거절 표시)", rq: "" },
   { kind: "l3-cards", label: "3차시 근거 카드 열람 기록 (열기, 닫기, 펼친 시간)", rq: "" },
   { kind: "l4", label: "4차시 조별 결과 (인과관계 지도, 관점 순위, 최종 설명문)", rq: "RQ2" },
   { kind: "l4-messages", label: "4차시 전문가 대화 로그 (관점 비교, 초안 검토)", rq: "RQ2" },

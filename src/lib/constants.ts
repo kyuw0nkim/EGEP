@@ -8,6 +8,8 @@ export interface ExpertInfo {
   label: string;
   name: string;
   title: string;
+  honorific: string;
+  approach: string;
   /** 4차시 프롬프트와 화면에 쓰는 짧은 관점 */
   focus: string;
   /** 3차시 기록이 없을 때 4차시에 보이는 주요 설명 예시 */
@@ -24,13 +26,15 @@ export const EXPERTS: Record<ExpertId, ExpertInfo> = {
     id: "politics",
     label: "정치",
     name: "토마스",
-    title: "정치사 연구자",
+    title: "국제정치부 기자",
+    honorific: "기자",
+    approach: "외교 결정을 취재하듯 누가 언제 어떤 선택을 했는지 짚고, 기록으로 확인되는 사실과 지도자의 의도에 관한 해석을 구분합니다.",
     focus: "히틀러와 나치 지도부의 전쟁 목표, 외교 판단",
     defaultSummary: "히틀러와 나치 지도부의 결정과 외교 판단이 전쟁으로 이어졌다",
     perspective:
       "히틀러와 나치 지도부의 결정이 전쟁을 불렀다고 생각해요. 다만 처음부터 계획했는지, 기회를 잡아 나갔는지는 학자마다 달라요.",
     greeting:
-      "안녕하세요, 정치사 연구자 토마스예요. 저는 히틀러와 나치 지도부의 결정이 전쟁을 불렀다고 봐요. 첫 생각을 읽었어요. 지도자들의 목표와 판단에 대해 무엇이 궁금한가요?",
+      "안녕하세요, 국제정치부 기자 토마스예요. 저는 히틀러와 나치 지도부의 결정이 전쟁을 불렀다고 봐요. 첫 생각을 읽었어요. 어느 지도자의 어떤 결정부터 살펴볼까요?",
     icon: "landmark",
   },
   economy: {
@@ -38,6 +42,8 @@ export const EXPERTS: Record<ExpertId, ExpertInfo> = {
     label: "경제",
     name: "제이크",
     title: "경제사 연구자",
+    honorific: "연구자",
+    approach: "경제사 자료를 비교하며 정책이 무역과 사람들의 생활에 어떤 경로로 영향을 미쳤는지 단계별로 살핍니다.",
     focus: "관세 전쟁, 무역 감소, 경제권 경쟁",
     defaultSummary: "관세 장벽과 경제권 경쟁이 국제 협력을 무너뜨렸다",
     perspective:
@@ -50,13 +56,15 @@ export const EXPERTS: Record<ExpertId, ExpertInfo> = {
     id: "society",
     label: "사회문화",
     name: "제인",
-    title: "사회문화사 연구자",
+    title: "역사 다큐멘터리 PD",
+    honorific: "PD",
+    approach: "다큐멘터리에 담을 자료를 고르듯 공식 선전과 개인의 기록을 대조하고, 누구의 목소리가 빠졌는지 살핍니다.",
     focus: "청소년 조직과 교육, 선전, 사람들의 동의와 침묵",
     defaultSummary: "교육과 선전으로 길러진 세대와 사람들의 동의, 침묵이 전쟁을 가능하게 했다",
     perspective:
       "나치는 어릴 때부터 청소년을 전쟁에 나설 세대로 길렀어요. 많은 사람이 따르거나 침묵했기에 전쟁이 가능했다고 생각해요.",
     greeting:
-      "안녕하세요, 사회문화사 연구자 제인이에요. 저는 보통 사람들이 왜 따르거나 침묵했는지에 주목해요. 첫 생각을 읽었어요. 당시 사람들과 청소년에 대해 무엇이 궁금한가요?",
+      "안녕하세요, 역사 다큐멘터리 PD 제인이에요. 저는 보통 사람들이 왜 따르거나 침묵했는지에 주목해요. 첫 생각을 읽었어요. 당시 청소년들의 이야기를 담는다면 누구의 목소리부터 듣고 싶나요?",
     icon: "users",
   },
 };
@@ -96,7 +104,7 @@ export const L3_GUIDE = {
   firstThoughtPrompt: "지금 내가 생각하는 제2차 세계대전의 원인을 쓰고, 그렇게 생각하는 이유도 함께 써 보세요.",
   firstThoughtPlaceholder: "나는 제2차 세계대전이 …때문에 일어났다고 생각한다. 그 이유는 …",
   chooseIntro: "세 전문가는 같은 질문을 서로 다르게 설명해요. 한 명씩 만나 대화하고, 대화가 끝나면 한 줄로 정리하세요.",
-  chatHint: "궁금한 것을 자유롭게 질문하세요. 전문가의 답 아래 카드 번호를 누르면 그 근거 자료의 요약을 볼 수 있어요.",
+  chatHint: "궁금한 것을 자유롭게 질문하세요. 답 아래에 사료 출처가 있으면 자료 이름을 눌러 요약을 볼 수 있어요.",
   summaryStem: "이 전문가는 전쟁의 원인을 …으로 설명한다.",
   refusal: "이 질문은 선생님과 함께 이야기해 보세요.",
 };

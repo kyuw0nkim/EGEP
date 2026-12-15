@@ -44,12 +44,12 @@ export default function TeacherL3() {
     <>
       <p className="t-kicker">LESSON 03 TEACHER VIEW</p>
       <h1 className="t-title">3차시 전문가 대화</h1>
-      <p className="t-lead">학생 한 명 한 명이 정치, 경제, 사회문화 세 연구자와 나눈 대화, 인용된 근거 카드, 열어 본 카드, 첫 생각과 한 줄 정리를 봅니다. 5초마다 새로 고칩니다.</p>
+      <p className="t-lead">학생 한 명 한 명이 정치, 경제, 사회문화 세 전문가와 나눈 대화, 인용된 근거 카드, 열어 본 카드, 첫 생각과 한 줄 정리를 봅니다. 5초마다 새로 고칩니다.</p>
 
       <div className="t-stats">
         <Stat label="시작한 학생" value={`${started}/${state.students.length}`} sub={`제출 ${submitted}명`} />
         <Stat label="학생 질문" value={totalQ} sub={`전문가별 최대 ${max}회`} />
-        <Stat label="근거 없는 답" value={totalNoEv} sub="카드 번호가 없는 답" />
+        <Stat label="사료 인용 없는 답" value={totalNoEv} sub="되묻기와 안내 포함" />
         <Stat label="카드 열람" value={totalOpens} sub="학생이 카드를 펼친 횟수" />
       </div>
 
@@ -75,7 +75,7 @@ export default function TeacherL3() {
                   {EXPERTS[e].label} 질문
                 </th>
               ))}
-              <th>근거 없음</th>
+              <th>사료 인용 없음</th>
               <th>카드 열람</th>
               <th>상태</th>
               <th>
@@ -100,7 +100,7 @@ export default function TeacherL3() {
                     </td>
                   );
                 })}
-                <td>{r.noEvidence ? <span className="chip orange">{r.noEvidence}</span> : 0}</td>
+                <td>{r.noEvidence ? <span className="chip">{r.noEvidence}</span> : 0}</td>
                 <td>{r.opens}</td>
                 <td>
                   {r.l3?.submittedAt ? (
@@ -221,7 +221,7 @@ function StudentDetail({ l3 }: { l3: L3Student }) {
                             {id}
                           </span>
                         ))}
-                        {noEvidence(m) && <span className="chip orange">근거 없음</span>}
+                        {noEvidence(m) && <span className="chip">사료 인용 없음</span>}
                         {m.refused && <span className="chip gray">답 거절</span>}
                         {(m.unknownCards ?? []).length > 0 && <span className="chip orange">확인 안 된 번호: {m.unknownCards!.join(", ")}</span>}
                       </div>
