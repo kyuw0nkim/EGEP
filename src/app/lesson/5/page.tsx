@@ -39,7 +39,9 @@ export default function Lesson5() {
   const waitingForCase = !!view?.individual?.submittedAt && !view.argument;
   useEffect(() => {
     if (!waitingForCase) return;
-    const t = setInterval(load, 5000);
+    const t = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 10000);
     return () => clearInterval(t);
   }, [waitingForCase, load]);
 

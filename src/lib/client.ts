@@ -71,8 +71,18 @@ export function usePolling<T>(path: string, intervalMs = 5000) {
   useEffect(() => {
     reload();
     if (!intervalMs) return;
-    const t = setInterval(reload, intervalMs);
-    return () => clearInterval(t);
+    // 탭이 숨겨져 있으면 묻지 않는다(저장소 호출 수 절약). 다시 보이면 바로 새로 불러온다.
+    const t = setInterval(() => {
+      if (!document.hidden) reload();
+    }, intervalMs);
+    const onVisible = () => {
+      if (!document.hidden) reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [reload, intervalMs]);
   return { data, setData, error, reload };
 }
