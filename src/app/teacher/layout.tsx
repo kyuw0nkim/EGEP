@@ -33,7 +33,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     setTeacherClass(cls);
     localStorage.setItem("hl_teacher_cls", cls);
   }, [cls]);
-  const { data, error, reload } = usePolling<TeacherState>(`/api/teacher/state?cls=${cls}`, 5000);
+  const { data, error, reload } = usePolling<TeacherState>(`/api/teacher/state?cls=${cls}`, 10000);
   const current = NAV.find((n) => n.href === pathname)?.label ?? "";
   useDocumentTitle(current ? `${current} - 교사` : "교사");
 
