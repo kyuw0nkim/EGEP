@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { ARGUMENT_FIELDS, MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
+import { ARGUMENT_FIELDS, ESSAY_GUIDE, MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
 import { api, fmtTime, useAutosave, useLeaveWarning } from "@/lib/client";
 import { useConfirm } from "@/components/Feedback";
 import { SaveState } from "@/components/Status";
@@ -35,7 +35,7 @@ export default function Lesson5() {
     void load();
   }, [load]);
 
-  // 두 번째 생각을 제출한 뒤 사례 논증 단계가 열릴 때까지 기다리는 동안 다시 확인한다.
+  // 두 번째 생각을 제출한 뒤 사례 논설문 단계가 열릴 때까지 기다리는 동안 다시 확인한다.
   const waitingForCase = !!view?.individual?.submittedAt && !view.argument;
   useEffect(() => {
     if (!waitingForCase) return;
@@ -138,7 +138,7 @@ function IndividualStep({ view, onChange }: { view: L5View; onChange: (v: L5View
   );
 }
 
-/* 개인 응답 제출 후, 사례 논증 단계가 열리기 전 */
+/* 개인 응답 제출 후, 사례 논설문 단계가 열리기 전 */
 function AfterIndividual({ view }: { view: L5View }) {
   return (
     <>
@@ -168,7 +168,7 @@ function AfterIndividual({ view }: { view: L5View }) {
   );
 }
 
-/* STEP 2 사례 논증 (개인) */
+/* STEP 2 사례 논설문 (개인) */
 function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) => void }) {
   const arg = view.argument!;
   const submitted = !!arg.submittedAt;
@@ -192,8 +192,8 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
 
   async function submit() {
     const ok = await confirm({
-      title: "논증문을 제출할까요?",
-      body: <p>제출하면 더 이상 고칠 수 없습니다. 다른 견해와 그에 대한 나의 응답까지 적었는지 확인해 보세요.</p>,
+      title: "논설문을 제출할까요?",
+      body: <p>제출하면 더 이상 고칠 수 없습니다. 다른 견해와 근거를 활용한 반론까지 적었는지 확인해 보세요.</p>,
       confirmLabel: "제출하기",
       cancelLabel: "더 고쳐 쓸게요",
     });
@@ -214,11 +214,23 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
 
   return (
     <>
-      <p className="s-kicker">STEP 2 사례 논증</p>
-      <h1 className="s-title">이 분쟁은 왜 일어났을까?</h1>
+      <p className="s-kicker">STEP 2 사례 논설문</p>
+      <h1 className="s-title">{MODERN_WAR_QUESTION}</h1>
       <p className="s-lead">
-        자료를 읽고, 3, 4차시에 만난 관점을 떠올리며 나의 논증문을 혼자 씁니다. 한 가지 관점으로만 설명할 필요는 없습니다. 근거가 이끄는 대로 써 주세요.
+        자료를 읽고, 3, 4차시에 만난 관점을 떠올리며 나의 논설문을 혼자 씁니다. 현대 전쟁의 원인을 설명하고, 그렇게 생각하는 이유를 구체적으로 작성해 보세요. 이때, 한 가지 관점으로만 설명할 필요는 없습니다.
       </p>
+
+      <div className="s-box s-guide">
+        <h2 style={{ margin: "0 0 6px", fontSize: 16 }}>논설문 작성 안내</h2>
+        <p style={{ margin: "0 0 6px" }}>논설문은 서론, 본론, 결론의 구조를 밝혀서 작성하세요.</p>
+        <ul style={{ margin: 0, paddingLeft: 20 }}>
+          {ESSAY_GUIDE.map((g) => (
+            <li key={g.part}>
+              <strong>{g.part}</strong>: {g.text}
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <div className="s-box">
         <h2 className="s-icon-head" style={{ margin: "0 0 8px", fontSize: 16 }}><Icon name="file" /> {view.caseMaterial?.title || "사례 자료"}</h2>
@@ -259,16 +271,16 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
         </p>
         {submitted ? (
           <p className="s-ok" role="status">
-            {fmtTime(arg.submittedAt)}에 논증문을 제출했습니다.
+            {fmtTime(arg.submittedAt)}에 논설문을 제출했습니다.
           </p>
         ) : (
           <>
             <button className="btn-primary" onClick={submit} disabled={busy || !ready}>
-              {busy ? "제출하는 중…" : "논증문 제출하기"}
+              {busy ? "제출하는 중…" : "논설문 제출하기"}
             </button>
             {!ready && (
               <p className="s-hint" style={{ margin: "8px 2px 0" }}>
-                논증문과 핵심 주장을 쓰면 제출할 수 있어요.
+                논설문과 핵심 주장을 쓰면 제출할 수 있어요.
               </p>
             )}
           </>

@@ -9,7 +9,7 @@ import { ARGUMENT_FIELDS, MODERN_WAR_QUESTION, REVIEW_CHECKS, shortId } from "@/
 import type { ClassSettings, ReviewCheck, Settings } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
-/** T5 관점 변화 및 사례 논증 대시보드 */
+/** T5 관점 변화 및 사례 논설문 대시보드 */
 export default function TeacherL5() {
   const { state } = useTeacher();
   const act = useTeacherAction();
@@ -38,15 +38,15 @@ export default function TeacherL5() {
   return (
     <>
       <p className="t-kicker">LESSON 05 TEACHER VIEW</p>
-      <h1 className="t-title">관점 변화 및 사례 논증 대시보드</h1>
+      <h1 className="t-title">관점 변화 및 사례 논설문 대시보드</h1>
       <p className="t-lead">
-        1차시와 동일한 질문에 대한 <strong>개인별 응답 변화</strong>를 확인한 뒤, 학생이 각자 쓴 현대 전쟁 사례 논증문을 열람합니다.
+        1차시와 동일한 질문에 대한 <strong>개인별 응답 변화</strong>를 확인한 뒤, 학생이 각자 쓴 현대 전쟁 사례 논설문을 열람합니다.
       </p>
 
       <div className="t-stats">
         <Stat label="개인 사후 응답" value={`${postCount}/${state.students.length}명`} sub="조별 공동이 아닌 개인 응답" />
         <Stat label="개인 응답 수집" value={s.l5IndividualClosed ? "마감" : "진행 중"} sub="마감 후 비교 분석" />
-        <Stat label="사례 논증문" value={`${argDone}/${state.students.length}명`} sub="개인 활동" />
+        <Stat label="사례 논설문" value={`${argDone}/${state.students.length}명`} sub="개인 활동" />
         <Stat label="Think-aloud 기록" value="별도 수집" sub="동의 및 연구윤리 확인" />
       </div>
 
@@ -67,8 +67,8 @@ export default function TeacherL5() {
           <button className={`t-btn${s.l5IndividualClosed ? "" : " primary"}`} onClick={toggleClosed}>
             {s.l5IndividualClosed ? "① 개인 응답 다시 받기" : "① 개인 응답 마감"}
           </button>
-          <button className={`t-btn${s.l5CaseOpen ? "" : " primary"}`} onClick={() => setFlag({ l5CaseOpen: !s.l5CaseOpen }, s.l5CaseOpen ? "사례 논증 단계를 닫았습니다." : "사례 논증 단계를 열었습니다.")}>
-            {s.l5CaseOpen ? "② 사례 논증 단계 닫기" : "② 사례 논증 단계 열기"}
+          <button className={`t-btn${s.l5CaseOpen ? "" : " primary"}`} onClick={() => setFlag({ l5CaseOpen: !s.l5CaseOpen }, s.l5CaseOpen ? "사례 논설문 단계를 닫았습니다." : "사례 논설문 단계를 열었습니다.")}>
+            {s.l5CaseOpen ? "② 사례 논설문 단계 닫기" : "② 사례 논설문 단계 열기"}
           </button>
           <label className="t-switch">
             <input type="checkbox" checked={s.l5ShowPreAfterSubmit} onChange={(e) => setFlag({ l5ShowPreAfterSubmit: e.target.checked })} />
@@ -76,7 +76,7 @@ export default function TeacherL5() {
           </label>
         </div>
         <p className="t-help" style={{ margin: "10px 0 0" }}>
-          학생은 개인 응답을 제출해야 사례 자료와 논증문 화면을 볼 수 있습니다. 사례 논증 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
+          학생은 개인 응답을 제출해야 사례 자료와 논설문 화면을 볼 수 있습니다. 사례 논설문 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
         </p>
       </div>
 
@@ -85,7 +85,7 @@ export default function TeacherL5() {
           ① 개인별 사전, 사후 응답
         </button>
         <button className={tab === "argument" ? "active" : ""} aria-pressed={tab === "argument"} onClick={() => setTab("argument")}>
-          ② 개인 사례 논증문
+          ② 개인 사례 논설문
         </button>
       </div>
 
@@ -237,7 +237,7 @@ function ArgumentTab() {
   return (
     <>
       <div className="t-note">
-        두 번째 생각을 제출한 학생은 새 현대 전쟁 사례 자료를 읽고 <strong>각자</strong> 논증문을 씁니다. 3, 4차시에 만난 관점을 어떻게 가져다 쓰는지 개인 단위로 확인할 수 있습니다.
+        두 번째 생각을 제출한 학생은 새 현대 전쟁 사례 자료를 읽고 <strong>각자</strong> 논설문을 씁니다. 3, 4차시에 만난 관점을 어떻게 가져다 쓰는지 개인 단위로 확인할 수 있습니다.
       </div>
       <div className="t-roster-grid" role="group" aria-label="학생 선택">
         {state.students.map((stu) => {
@@ -263,14 +263,14 @@ function ArgumentTab() {
         <div className="t-card">
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 17 }}>{selected} 사례 논증문</h2>
+              <h2 style={{ margin: 0, fontSize: 17 }}>{selected} 사례 논설문</h2>
               <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>{state.caseMaterial.title}</div>
             </div>
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {st?.submittedAt ? (
                 <>
                   <span className="chip green">제출 완료 {fmtTime(st.submittedAt)}</span>
-                  <button className="t-btn small" onClick={() => void reopen("l5a", selected, `${selected} 학생`, "5차시 사례 논증문의")}>
+                  <button className="t-btn small" onClick={() => void reopen("l5a", selected, `${selected} 학생`, "5차시 사례 논설문의")}>
                     다시 열기
                   </button>
                 </>
@@ -282,7 +282,7 @@ function ArgumentTab() {
             </span>
           </div>
           <div className="t-compare-box" style={{ margin: "10px 0 6px" }}>
-            <h3>논증문</h3>
+            <h3>논설문</h3>
             <p>{st?.fields.argument || "—"}</p>
           </div>
           <table className="t-table">
@@ -296,7 +296,7 @@ function ArgumentTab() {
             </tbody>
           </table>
           <p style={{ fontSize: 12.5, color: "var(--t-muted)", marginBottom: 0 }}>
-            사례 논증문은 1차시, 5차시 같은 질문 응답(①)과 따로 봅니다. 사례 자료를 보고 쓴 글이라 직접 비교하지 않습니다.
+            사례 논설문은 1차시, 5차시 같은 질문 응답(①)과 따로 봅니다. 사례 자료를 보고 쓴 글이라 직접 비교하지 않습니다.
           </p>
         </div>
       )}

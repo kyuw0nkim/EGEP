@@ -66,7 +66,7 @@ export default function TeacherSetup() {
           {note("lesson")}
         </div>
         <p className="t-help" style={{ marginBottom: 0 }}>
-          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1, 2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시는 2인 조가 세 전문가와 대화하는 화면이 열립니다.
+          반마다 따로 엽니다. 학생은 학번으로 입장하면 자기 반에 열린 차시 화면으로 이동합니다. 1, 2차시는 한 시간에 함께 진행하므로, 1차시 글을 제출한 학생은 바로 2차시 확인 문항으로 넘어갑니다. 3차시는 학생이 혼자 세 전문가와 대화하는 화면이 열립니다(1인 학습). 4차시에 짝과 3차시 기록을 함께 봅니다.
         </p>
         <div className="t-pills" style={{ marginTop: 12 }}>
           {state.classes.map((c) => (
@@ -501,7 +501,7 @@ function CaseMaterial({ run, note }: { run: Run; note: Note }) {
     <section className="t-card t-section" id="sec-case" aria-labelledby="h-case">
       <h2 id="h-case" style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h2>
       <p className="t-help">
-        학생이 개인 사후 응답을 제출하고 교사가 사례 논증 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
+        학생이 개인 사후 응답을 제출하고 교사가 사례 논설문 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
       </p>
       <input className="t-input" aria-label="사례 자료 제목" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />
       <textarea className="t-textarea" aria-label="사례 자료 본문" style={{ minHeight: 160 }} placeholder="사례 자료 본문" value={body} onChange={(e) => setBody(e.target.value)} />

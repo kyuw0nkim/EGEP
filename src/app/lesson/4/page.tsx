@@ -8,7 +8,7 @@ import { useConfirm, useToast } from "@/components/Feedback";
 import { SaveState } from "@/components/Status";
 import { factorLabel, l3Lines, nextReviewer } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
-import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "@/lib/types";
+import { EXPERT_IDS, type ExpertId, type Factor, type ChatMessage, type L3Pair, type L3Text, type L4Pair } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
 const BADGE = "4차시 공동 탐구";
@@ -17,6 +17,8 @@ interface L4View {
   pairId: string;
   members: string[];
   l3: L3Pair | null;
+  /** 짝 두 사람이 3차시에 혼자 한 활동 (학번별) */
+  l3Talks: Record<string, { firstThought: string; summaries: Partial<Record<ExpertId, L3Text>>; messages: ChatMessage[] }>;
   l4: L4Pair | null;
   factors: Factor[];
   sources: { id: string; title: string; expert: string }[];
@@ -184,6 +186,46 @@ function AuthorToggle({ members, author, setAuthor }: { members: string[]; autho
   );
 }
 
+/** 짝 두 사람의 3차시 대화. 3차시에는 서로 볼 수 없었으므로 여기서 처음 함께 본다. */
+function L3Talks({ view }: { view: L4View }) {
+  const codes = view.members.filter((c) => view.l3Talks?.[c]);
+  if (!codes.length) return null;
+  return (
+    <div className="s-section">
+      <h2>3차시 대화 함께 보기</h2>
+      <p className="s-hint">3차시에는 각자 혼자 전문가를 만났어요. 짝이 어떤 질문을 했고 어떤 답을 들었는지 함께 읽어 보세요.</p>
+      {codes.map((code) => {
+        const t = view.l3Talks[code];
+        return (
+          <details key={code} className="s-box" style={{ marginTop: 8 }}>
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>{code} 학생의 3차시 대화 ({t.messages.filter((m) => m.role === "student").length}개 질문)</summary>
+            {EXPERT_IDS.map((e) => {
+              const msgs = t.messages.filter((m) => m.expert === e);
+              if (!msgs.length) return null;
+              return (
+                <div key={e} style={{ marginTop: 12 }}>
+                  <h3 style={{ margin: "0 0 6px", fontSize: 15 }}>
+                    <ExpertIcon id={e} /> {EXPERTS[e].name} {EXPERTS[e].title}
+                  </h3>
+                  <div className="s-chat" style={{ maxHeight: 360 }}>
+                    {msgs.map((m) => (
+                      <div key={m.id} className={`s-msg ${m.role}`}>
+                        <div className="who">{m.role === "student" ? `${code} 질문` : `${EXPERTS[e].name} 연구자`}</div>
+                        {m.text}
+                      </div>
+                    ))}
+                  </div>
+                  {t.summaries[e]?.text.trim() && <p className="s-muted" style={{ margin: "6px 0 0" }}>한 줄 정리: {t.summaries[e]!.text}</p>}
+                </div>
+              );
+            })}
+          </details>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ① 이어가기 */
 function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
   const l3 = view.l3;
@@ -191,7 +233,7 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
     <>
       <p className="s-kicker">STEP 01 탐구 이어가기</p>
       <h1 className="s-title">전쟁의 원인들은 서로 어떻게 연결되어 있을까?</h1>
-      <p className="s-lead">지난 시간에 전문가들과 나눈 이야기를 다시 살펴보고, 두 사람이 함께 탐구를 이어가 보세요.</p>
+      <p className="s-lead">지난 시간에 각자 전문가들과 나눈 이야기를 함께 살펴보고, 두 사람이 탐구를 이어가 보세요.</p>
 
       <div className="s-box">
         <h2 style={{ margin: "0 0 6px", fontSize: 16 }}>지난 시간의 우리 생각</h2>
@@ -227,6 +269,8 @@ function StepContinue({ view, texts, edit, goStep, submitted }: StepProps) {
           ))}
         </div>
       </div>
+
+      <L3Talks view={view} />
 
       <div className="s-section">
         <h2>오늘 더 알아보고 싶은 것은 무엇인가요?</h2>
@@ -287,15 +331,19 @@ function StepCompare({ view, l4, texts, edit, act, busy, author, setAuthor, subm
                 <ExpertIcon id={id} /> {EXPERTS[id].label}
               </td>
               <td>
-                {l3Lines(view.l3, id).length
-                  ? l3Lines(view.l3, id).map((r, i) => (
+                <div className="s-muted">주요 설명 예시</div>
+                <div>{EXPERTS[id].defaultSummary}</div>
+                {l3Lines(view.l3, id).length > 0 && (
+                  <>
+                    <div className="s-muted" style={{ marginTop: 8 }}>3차시 우리 정리{view.l3?.demo ? " (시연 기록)" : ""}</div>
+                    {l3Lines(view.l3, id).map((r, i) => (
                       <div key={i}>
                         {r.code && <span className="s-muted">{r.code} </span>}
                         {r.text}
                       </div>
-                    ))
-                  : EXPERTS[id].defaultSummary}
-                <div className="s-muted">{l3Lines(view.l3, id).length ? "3차시 우리 정리" : "주요 설명 예시"}</div>
+                    ))}
+                  </>
+                )}
               </td>
             </tr>
           ))}

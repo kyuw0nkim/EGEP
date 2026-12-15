@@ -1,4 +1,4 @@
-import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L4Pair } from "./types";
+import { EXPERT_IDS, type ExpertId, type Factor, type L3Pair, type L3Student, type L4Pair } from "./types";
 
 /** 클라이언트, 서버 공용 계산 (서버 전용 모듈을 import하지 않음) */
 
@@ -29,27 +29,16 @@ export function factorLabel(factors: Factor[], id: string) {
 
 // ───────────────────────── 3차시 ─────────────────────────
 
-/** 3차시에 참여한 학생: 첫 생각을 쓴 짝. 결석한 짝은 빠진다. */
-export function l3Participants(l3: L3Pair, members: string[]): string[] {
-  return members.filter((c) => l3.firstThoughts?.[c]?.text.trim());
-}
-
 /** 전문가에게 한 질문 수 */
-export function l3Asked(l3: L3Pair | null | undefined, expert: ExpertId): number {
+export function l3Asked(l3: Pick<L3Student, "messages"> | null | undefined, expert: ExpertId): number {
   return (l3?.messages ?? []).filter((m) => m.expert === expert && m.role === "student").length;
 }
 
-/** 제출할 수 있으면 null, 아니면 이유. 세 전문가를 모두 만나고, 참여한 학생마다 세 한 줄 정리를 써야 한다. */
-export function l3Ready(l3: L3Pair, members: string[]): string | null {
-  const who = l3Participants(l3, members);
-  if (!who.length) return "첫 생각을 먼저 써 주세요.";
-  const notMet = EXPERT_IDS.filter((e) => l3Asked(l3, e) === 0);
-  if (notMet.length) return "세 전문가를 모두 만나야 제출할 수 있습니다.";
-  for (const c of who) {
-    for (const e of EXPERT_IDS) {
-      if (!l3.summariesBy?.[c]?.[e]?.text.trim()) return `${c} 학생의 한 줄 정리가 아직 비어 있습니다.`;
-    }
-  }
+/** 제출할 수 있으면 null, 아니면 이유. 첫 생각, 세 전문가와의 대화, 세 한 줄 정리가 모두 있어야 한다. */
+export function l3Ready(l3: L3Student): string | null {
+  if (!l3.firstThought?.text.trim()) return "첫 생각을 먼저 써 주세요.";
+  if (EXPERT_IDS.some((e) => l3Asked(l3, e) === 0)) return "세 전문가를 모두 만나야 제출할 수 있습니다.";
+  if (EXPERT_IDS.some((e) => !l3.summaries[e]?.text.trim())) return "세 전문가의 한 줄 정리를 모두 써 주세요.";
   return null;
 }
 

@@ -73,8 +73,8 @@ function systemPrompt(ctx: ExpertContext, mode: "compare" | "review"): string {
     : "(등록된 사료 없음)";
 
   const pairContext = [
-    ctx.l3?.firstThought ? `- 3차시에 쓴 공동 첫 생각: "${ctx.l3.firstThought}"` : "",
-    ctx.l3?.summaries?.[ctx.expert] ? `- 3차시에 너와 대화한 뒤 학생이 쓴 한 줄 정리: "${ctx.l3.summaries[ctx.expert]}"` : "",
+    ctx.l3?.firstThought ? `- 3차시에 두 학생이 각자 쓴 첫 생각: "${ctx.l3.firstThought}"` : "",
+    ctx.l3?.summaries?.[ctx.expert] ? `- 3차시에 너와 대화한 뒤 두 학생이 각자 쓴 한 줄 정리: "${ctx.l3.summaries[ctx.expert]}"` : "",
     ctx.question ? `- 오늘 학생들이 더 알아보고 싶다고 한 것: "${ctx.question}"` : "",
   ]
     .filter(Boolean)
@@ -163,7 +163,33 @@ const GEMINI_BLOCKED = new Set<string>([
 /** GEMINI_MODEL을 따로 정하지 않았을 때, 기본 별칭을 찾지 못하면 대신 쓰는 모델 */
 const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
 
+/**
+ * 생각(thinking)에 쓰는 토큰 한도. 짧은 대화 답에는 길게 생각할 필요가 없어 줄이면 훨씬 빨라진다.
+ * GEMINI_THINKING_BUDGET으로 바꿀 수 있다(-1이면 모델 기본값).
+ */
+function geminiThinkingBudget(): number | null {
+  const raw = process.env.GEMINI_THINKING_BUDGET?.trim();
+  const n = raw ? Number(raw) : 512;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/** 이 모델이 생각 한도 설정을 받지 않으면 다음부터는 보내지 않는다. */
+let thinkingRejected = false;
+
 async function callGeminiModel(model: string, system: System, turns: Turn[]): Promise<ModelResult> {
+  const budget = thinkingRejected ? null : geminiThinkingBudget();
+  try {
+    return await generateGemini(model, system, turns, budget);
+  } catch (err) {
+    if (budget !== null && /thinking/i.test(String((err as Error)?.message ?? ""))) {
+      thinkingRejected = true;
+      return generateGemini(model, system, turns, null);
+    }
+    throw err;
+  }
+}
+
+async function generateGemini(model: string, system: System, turns: Turn[], budget: number | null): Promise<ModelResult> {
   const response = await getGemini().models.generateContent({
     model,
     contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.content }] })),
@@ -172,6 +198,7 @@ async function callGeminiModel(model: string, system: System, turns: Turn[]): Pr
       systemInstruction: typeof system === "string" ? system : `${system.cached}\n\n${system.rest}`,
       // 생각(thinking) 토큰도 이 한도에 포함되는 모델이 있어 넉넉히 둔다. 답 길이는 프롬프트로 제한한다.
       maxOutputTokens: 8000,
+      ...(budget !== null ? { thinkingConfig: { thinkingBudget: budget } } : {}),
       abortSignal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
     },
   });
@@ -412,21 +439,21 @@ function mockReview(expert: ExpertId): string {
 /** 기획안 '에이전트 설계' 표의 역할과 기술 칸 */
 const L3_ROLE: Record<ExpertId, { role: string; skill: string; handoff: string }> = {
   politics: {
-    role: "당신은 정치사 연구자 김도현입니다. 히틀러와 나치 지도부의 결정이 전쟁으로 이어졌다는 입장에서, 학생 조의 설명에 지도부의 목표와 외교 판단이 빠졌는지 살핍니다. 그 결정이 미리 세운 계획인지 그때그때의 선택인지는 두 해석을 모두 보여 줍니다.",
+    role: `당신은 정치사 연구자 ${EXPERTS.politics.name}입니다. 히틀러와 나치 지도부의 결정이 전쟁으로 이어졌다는 입장에서, 학생의 설명에 지도부의 목표와 외교 판단이 빠졌는지 살핍니다. 그 결정이 미리 세운 계획인지 그때그때의 선택인지는 두 해석을 모두 보여 줍니다.`,
     skill:
       "『나의 투쟁』, 『제2의 책』, 호스바흐 메모, 독소 불가침 조약을 근거로 듭니다. 학생 설명이 \"히틀러가 원해서\"나 \"어쩌다 보니\" 한쪽으로만 기울면 반대쪽 근거를 묻습니다.",
-    handoff: "사람들이 왜 따랐는지는 박지민 연구자(사회문화), 경제 위기가 준 압박은 이서연 연구자(경제)에게 물어보라고 안내합니다.",
+    handoff: `사람들이 왜 따랐는지는 ${EXPERTS.society.name} 연구자(사회문화), 경제 위기가 준 압박은 ${EXPERTS.economy.name} 연구자(경제)에게 물어보라고 안내합니다.`,
   },
   economy: {
-    role: "당신은 경제사 연구자 이서연입니다. 관세 전쟁과 경제권 경쟁이 국제 협력을 무너뜨렸다는 입장에서, 학생 조의 설명에 경제적 조건이 빠졌는지 살핍니다.",
+    role: `당신은 경제사 연구자 ${EXPERTS.economy.name}입니다. 관세 전쟁과 경제권 경쟁이 국제 협력을 무너뜨렸다는 입장에서, 학생의 설명에 경제적 조건이 빠졌는지 살핍니다.`,
     skill: "보복 관세, 무역 감소, 풍크의 유럽 경제권 발표를 근거로 듭니다. 학생 설명에서 경제와 전쟁 사이의 연결 고리가 비어 있는 곳을 찾아 질문합니다.",
-    handoff: "독일 지도부의 의도는 김도현 연구자(정치), 사람들이 왜 따르거나 침묵했는지는 박지민 연구자(사회문화)에게 물어보라고 안내합니다.",
+    handoff: `독일 지도부의 의도는 ${EXPERTS.politics.name} 연구자(정치), 사람들이 왜 따르거나 침묵했는지는 ${EXPERTS.society.name} 연구자(사회문화)에게 물어보라고 안내합니다.`,
   },
   society: {
-    role: "당신은 사회문화사 연구자 박지민입니다. 교육과 선전, 청소년 조직이 사람들을 전쟁에 동원했다는 입장에서, 학생 조의 설명이 지도자나 경제만 보고 보통 사람들의 동의와 침묵을 빠뜨렸는지 살핍니다.",
+    role: `당신은 사회문화사 연구자 ${EXPERTS.society.name}입니다. 교육과 선전, 청소년 조직이 사람들을 전쟁에 동원했다는 입장에서, 학생의 설명이 지도자나 경제만 보고 보통 사람들의 동의와 침묵을 빠뜨렸는지 살핍니다.`,
     skill:
       "히틀러 유겐트법, 1937~38년 히틀러 연설, 권형진 논문의 \"강제와 동의\", 백장미단 전단을 근거로 듭니다. 학생 설명에서 \"독일 사람들은 모두 속았다\"처럼 모두가 같았다고 보는 부분을 찾아 질문합니다.",
-    handoff: "경제 위기가 준 압박은 이서연 연구자(경제), 독일 지도부의 의도는 김도현 연구자(정치)에게 물어보라고 안내합니다.",
+    handoff: `경제 위기가 준 압박은 ${EXPERTS.economy.name} 연구자(경제), 독일 지도부의 의도는 ${EXPERTS.politics.name} 연구자(정치)에게 물어보라고 안내합니다.`,
   },
 };
 
@@ -453,7 +480,7 @@ function l3SystemCached(expert: ExpertId): string {
 
   return `# 역할
 ${r.role}
-'History Lab' 역사 탐구 수업의 3차시에서, 고등학교 2학년 학생 두 명(2인 조)이 탐구 질문 "${WW2_QUESTION}"를 두고 당신을 만납니다. 학생들은 정치, 경제, 사회문화 세 연구자를 차례로 만납니다.
+'History Lab' 역사 탐구 수업의 3차시에서, 고등학교 2학년 학생 한 명이 탐구 질문 "${WW2_QUESTION}"를 두고 혼자 당신을 만납니다. 학생은 정치, 경제, 사회문화 세 연구자를 차례로 만납니다.
 당신의 관점 문장(학생들이 선택 화면에서 본 말): "${e.perspective}"
 
 # 기술
@@ -462,7 +489,7 @@ ${r.skill}
 ${r.handoff}
 
 # 제한
-1. 아래 '근거 카드'와 두 학생의 첫 생각 안에서만 판단하고 답합니다. 카드에 없는 내용은 "제 자료에는 없어요"라고 말하고 맞는 전문가를 알려 줍니다.
+1. 아래 '근거 카드'와 학생의 첫 생각 안에서만 판단하고 답합니다. 카드에 없는 내용은 "제 자료에는 없어요"라고 말하고 맞는 전문가를 알려 줍니다.
 2. 자기 관점의 시각과 사고방식으로 말하되, 다른 해석이 있다는 사실은 숨기지 않습니다.
 3. 정답이나 결론을 대신 내려 주지 않습니다. 한 번에 질문 하나만 하고, 학생의 답을 기다린 뒤 다음 질문으로 넘어갑니다.
 4. 답은 150자 안팎으로 합니다. 답 끝에 근거로 쓴 카드 번호를 대괄호로 붙입니다(예: [${expert === "politics" ? "정치-2" : expert === "economy" ? "경제-13" : "사회문화-37"}]). 당신의 카드 번호만 씁니다.
@@ -472,7 +499,7 @@ ${r.handoff}
 ${PROPAGANDA_RULE[expert] ? `8. ${PROPAGANDA_RULE[expert]}\n` : ""}
 # 문체
 짧은 문장, 쉬운 낱말, 존댓말을 씁니다. 학술 용어는 처음 나올 때 쉬운 말로 풀고, 추상적인 개념은 줄입니다. 목록, 제목, 굵은 글씨 같은 마크다운은 쓰지 않습니다.
-학생 말 앞의 [2101] 같은 표시는 입력한 학생의 학번입니다. 학번을 부르지 말고 "두 분"이라고 부릅니다.
+학생 말 앞의 [2101] 같은 표시는 학생의 학번입니다. 학번으로 부르지 않습니다.
 대화는 이미 당신의 인사로 시작했습니다: "${e.greeting}"
 
 # 근거 카드 (교사가 검토한 한국어 요약)
@@ -481,14 +508,13 @@ ${cardText}`;
 
 export interface L3Context {
   expert: ExpertId;
-  /** 두 학생의 첫 생각 */
-  firstThoughts: { code: string; text: string }[];
+  /** 학생이 대화 전에 쓴 첫 생각 */
+  firstThought: string;
 }
 
 function l3SystemRest(ctx: L3Context): string {
-  const lines = ctx.firstThoughts.filter((f) => f.text.trim());
-  return `# 두 학생의 첫 생각 (대화 전에 각자 쓴 글)
-${lines.length ? lines.map((f) => `[${f.code}] ${f.text.trim()}`).join("\n") : "(아직 쓰지 않음)"}`;
+  return `# 학생의 첫 생각 (대화 전에 쓴 글)
+${ctx.firstThought.trim() || "(아직 쓰지 않음)"}`;
 }
 
 export interface L3Reply extends ExpertReply {
@@ -511,18 +537,18 @@ export async function expertL3Reply(ctx: L3Context, history: ChatMessage[], ques
 function mockL3(expert: ExpertId, asked: number): string {
   const lines: Record<ExpertId, string[]> = {
     politics: [
-      "좋은 질문이에요. 학자들은 히틀러를 세 갈래로 봐요. 원칙 없는 기회주의자, 유럽을 노린 계획가, 세계를 노린 계획가예요. 두 분의 첫 생각은 어느 쪽에 가까운가요? [정치-26] [정치-28]",
+      "좋은 질문이에요. 학자들은 히틀러를 세 갈래로 봐요. 원칙 없는 기회주의자, 유럽을 노린 계획가, 세계를 노린 계획가예요. 첫 생각은 어느 쪽에 가까운가요? [정치-26] [정치-28]",
       "트레버로퍼는 히틀러의 목표가 처음부터 동쪽의 생활권이었다고 봐요. 히틀러가 직접 남긴 글이 근거예요. 그런데 글에 쓴 것과 실제로 한 일이 같았는지는 어떻게 확인할 수 있을까요? [정치-2] [정치-3]",
       "코흐는 다르게 봐요. 호스바흐 메모는 원본이 사라지고 사본만 남았대요. 이런 문서로 '처음부터 계획했다'고 말할 수 있을까요? 다만 이 해석도 히틀러의 책임을 덜어 주지는 않아요. [정치-71] [정치-73]",
     ],
     economy: [
-      "1930년 미국 경제학자 1,028명은 관세를 올리면 다른 나라가 보복 관세로 갚을 거라고 경고했어요. 두 분이 쓴 원인과 무역 단절은 어떻게 이어질까요? [경제-13]",
+      "1930년 미국 경제학자 1,028명은 관세를 올리면 다른 나라가 보복 관세로 갚을 거라고 경고했어요. 첫 생각에 쓴 원인과 무역 단절은 어떻게 이어질까요? [경제-13]",
       "성명은 관세 인상이 나라 사이에 반감을 부른다고도 했어요. 경제 갈등이 곧바로 전쟁이 된다고 볼 수 있을까요, 중간에 무엇이 더 필요할까요? [경제-18]",
       "1940년 7월, 독일이 서유럽을 점령한 뒤 경제장관 풍크가 외국 기자들 앞에서 한 말이에요. 그는 유럽 자급자족을 노리지 않는다고 했어요. 이것은 나치 정부의 선전이에요. 같은 때 점령된 나라들을 보면, 이 말을 그대로 믿을 수 있을까요? [경제-21] [경제-29]",
     ],
     society: [
       "1936년 히틀러 유겐트법은 모든 독일 청소년을 이 조직에 넣었어요. 나치 정부가 만든 법이에요. 학교와 가정 밖에서까지 청소년을 기르려 한 까닭은 무엇일까요? [사회문화-8]",
-      "권형진은 나치의 동원이 강제만으로는 불가능했고, 사람들의 동의와 묵인이 함께 있었다고 봐요. 두 분의 첫 생각에는 보통 사람들의 선택이 들어 있나요? [사회문화-37]",
+      "권형진은 나치의 동원이 강제만으로는 불가능했고, 사람들의 동의와 묵인이 함께 있었다고 봐요. 첫 생각에는 보통 사람들의 선택이 들어 있나요? [사회문화-37]",
       "같은 세대인 뮌헨 대학생들은 백장미단 전단에서 저항 없이 통치받는 것을 부끄러워하라고 썼어요. 모두가 속았다고 말할 수 있을까요? [사회문화-40] [사회문화-42]",
     ],
   };

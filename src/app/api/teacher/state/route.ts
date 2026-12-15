@@ -34,6 +34,7 @@ export async function GET(req: Request) {
     l1: pick(db.l1, codes),
     l2: pick(db.l2, codes),
     l3: pick(db.l3, pairIds),
+    l3Students: pick(db.l3Students ?? {}, codes),
     l4: pick(db.l4, pairIds),
     l5Individual: pick(db.l5Individual, codes),
     l5Arguments: pick(db.l5Arguments, codes),

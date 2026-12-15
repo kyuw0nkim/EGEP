@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 const FIELD_KEYS: ArgumentFieldKey[] = ["argument", "claim", "counter", "response"];
 
-/** 5차시는 모두 개인 활동이다: ① 사후 응답(1차시와 같은 질문) → ② 사례 자료를 읽고 개인 논증문 */
+/** 5차시는 모두 개인 활동이다: ① 사후 응답(1차시와 같은 질문) → ② 사례 자료를 읽고 개인 논설문 */
 async function view(s: Student) {
   const db = await getDb();
   const cs = classSettings(db, s.cls);
@@ -57,14 +57,14 @@ export async function POST(req: Request) {
   }
 
   if (action === "saveArgument" || action === "submitArgument") {
-    if (!classSettings(db, s.cls).l5CaseOpen) return jsonError("아직 사례 논증 단계가 열리지 않았습니다.", 403);
+    if (!classSettings(db, s.cls).l5CaseOpen) return jsonError("아직 사례 논설문 단계가 열리지 않았습니다.", 403);
     if (!mine?.submittedAt) return jsonError("두 번째 생각을 먼저 제출해 주세요.", 403);
-    if (db.l5Arguments[s.code]?.submittedAt) return jsonError("논증문을 이미 제출했습니다.", 409);
+    if (db.l5Arguments[s.code]?.submittedAt) return jsonError("논설문을 이미 제출했습니다.", 409);
     const raw = (body.fields ?? {}) as Record<string, unknown>;
     const fields: Partial<Record<ArgumentFieldKey, string>> = {};
     for (const k of FIELD_KEYS) fields[k] = str(raw[k], 10000);
     const submit = action === "submitArgument";
-    if (submit && (!fields.argument?.trim() || !fields.claim?.trim())) return jsonError("논증문과 핵심 주장을 채운 뒤 제출해 주세요.");
+    if (submit && (!fields.argument?.trim() || !fields.claim?.trim())) return jsonError("논설문과 핵심 주장을 채운 뒤 제출해 주세요.");
     await mutate((d) => {
       d.l5Arguments[s.code] = { fields, updatedAt: now(), ...(submit ? { submittedAt: now() } : {}) };
       if (submit) logEvent(d, s.code, "l5.argument.submit", { length: fields.argument?.length ?? 0 });

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { api, useDocumentTitle } from "@/lib/client";
 import { Icon } from "@/components/Icon";
 import { OfflineBanner } from "@/components/Status";
@@ -54,10 +55,16 @@ export function StudentShell({
 
 /** 해당 차시가 진행 중이 아닐 때 보여주는 안내 */
 export function NotActive({ code, badge }: { code?: string; badge: string }) {
+  const router = useRouter();
+  // 잠깐 안내를 보여 준 뒤, 지금 열린 차시(또는 대기 화면)로 보낸다.
+  useEffect(() => {
+    const t = setTimeout(() => router.replace("/lesson"), 1500);
+    return () => clearTimeout(t);
+  }, [router]);
   return (
     <StudentShell badge={badge} code={code}>
       <h1 className="s-title">지금은 이 활동 시간이 아닙니다.</h1>
-      <p className="s-lead">선생님이 활동을 열면 시작할 수 있습니다.</p>
+      <p className="s-lead">지금 열린 활동으로 이동합니다…</p>
       <Link href="/lesson" className="btn-secondary btn-link">
         오늘의 활동으로 가기
       </Link>

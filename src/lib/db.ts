@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Redis } from "@upstash/redis";
 import { createSeed } from "./seed";
-import { EXPERT_IDS, type AiStatus, type ClassSettings, type DB, type L3Pair, type L4Pair, type LogEvent } from "./types";
+import { EXPERT_IDS, type AiStatus, type ClassSettings, type DB, type ExpertId, type L3Pair, type L3Student, type L3Text, type L4Pair, type LogEvent } from "./types";
 
 /**
  * 저장소. 전체 데이터를 JSON 하나로 다룬다.
@@ -213,43 +213,41 @@ export function getL4(db: DB, pairId: string): L4Pair {
   return db.l4[pairId];
 }
 
-/** 3차시 화면에서 쓰는 조 기록. 시연 기록이면 비우고 새로 시작한다. */
-export function getL3(db: DB, pairId: string): L3Pair {
-  const cur = db.l3[pairId];
-  if (!cur || cur.demo) {
-    db.l3[pairId] = { firstThought: "", summaries: {}, visited: [], startedAt: now(), updatedAt: now() };
-  }
-  const l3 = db.l3[pairId];
-  l3.firstThoughts ??= {};
-  l3.summariesBy ??= {};
-  l3.messages ??= [];
-  l3.cardViews ??= [];
-  l3.startedAt ??= now();
-  return l3;
+/** 3차시 학생 기록 (1인 학습). 없으면 새로 만든다. */
+export function getL3Student(db: DB, code: string): L3Student {
+  db.l3Students ??= {};
+  return (db.l3Students[code] ??= { summaries: {}, messages: [], cardViews: [], startedAt: now(), updatedAt: now() });
 }
 
 /**
- * 학생별 기록에서 4차시가 불러오는 세 칸(첫 생각, 한 줄 정리, 방문한 전문가)을 다시 만든다.
- * 두 학생이 모두 썼으면 "2101: …" 꼴로 한 줄씩 잇는다.
+ * 짝 두 사람의 3차시 기록에서 4차시가 불러오는 조 기록을 다시 만든다. 시연 기록, 교사 입력은 이때 바뀐다.
+ * 두 학생이 모두 썼으면 firstThought, summaries는 "2101: …" 꼴로 한 줄씩 잇는다.
  */
-export function syncL3Legacy(l3: L3Pair, members: string[]) {
+export function syncL3Pair(db: DB, pairId: string) {
+  const members = pairMembers(db, pairId);
+  const recs = members.map((c) => [c, db.l3Students?.[c]] as const).filter(([, r]) => r);
+  if (!recs.length) return;
   const join = (rows: [string, string][]) =>
     rows.length === 1 ? rows[0][1] : rows.map(([code, text]) => `${code}: ${text}`).join("\n");
-  const firsts = members
-    .map((c) => [c, l3.firstThoughts?.[c]?.text.trim() ?? ""] as [string, string])
-    .filter(([, t]) => t);
-  l3.firstThought = join(firsts);
+  const firstThoughts: Record<string, L3Text> = {};
+  const summariesBy: Record<string, Partial<Record<ExpertId, L3Text>>> = {};
+  for (const [c, r] of recs) {
+    if (r!.firstThought?.text.trim()) firstThoughts[c] = r!.firstThought;
+    summariesBy[c] = r!.summaries;
+  }
   const summaries: L3Pair["summaries"] = {};
   for (const e of EXPERT_IDS) {
-    const rows = members
-      .map((c) => [c, l3.summariesBy?.[c]?.[e]?.text.trim() ?? ""] as [string, string])
-      .filter(([, t]) => t);
+    const rows = recs.map(([c, r]) => [c, r!.summaries[e]?.text.trim() ?? ""] as [string, string]).filter(([, t]) => t);
     if (rows.length) summaries[e] = join(rows);
   }
-  l3.summaries = summaries;
-  l3.visited = EXPERT_IDS.filter((e) => (l3.messages ?? []).some((m) => m.expert === e && m.role === "student"));
-  delete l3.manual;
-  l3.updatedAt = now();
+  db.l3[pairId] = {
+    firstThought: join(Object.entries(firstThoughts).map(([c, t]) => [c, t.text.trim()])),
+    summaries,
+    visited: EXPERT_IDS.filter((e) => recs.some(([, r]) => r!.messages.some((m) => m.expert === e && m.role === "student"))),
+    firstThoughts,
+    summariesBy,
+    updatedAt: now(),
+  };
 }
 
 /** 마지막 AI 호출 결과를 남긴다. 실패는 이벤트 로그에도 쌓는다. */

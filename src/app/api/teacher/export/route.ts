@@ -67,7 +67,7 @@ export async function GET(req: Request) {
       break;
     }
     case "l3": {
-      // 학생 한 명에 한 줄: 첫 생각과 세 전문가 한 줄 정리 (조 기록은 같은 조 학생에게 똑같이 적는다)
+      // 학생 한 명에 한 줄: 3차시는 1인 학습이라 모두 그 학생 자신의 기록이다.
       rows.push([
         "반",
         "학번",
@@ -76,43 +76,58 @@ export async function GET(req: Request) {
         "첫 생각",
         "첫 생각 마지막 수정",
         ...EXPERT_IDS.flatMap((e) => [`${label(e)} 한 줄 정리`, `${label(e)} 정리 마지막 수정`]),
-        ...EXPERT_IDS.map((e) => `${label(e)} 질문 수(조)`),
-        "근거 없는 답 수(조)",
-        "카드 열기 수(이 학번 기기)",
-        "조 시작 시각",
-        "조 제출 시각",
+        ...EXPERT_IDS.map((e) => `${label(e)} 질문 수`),
+        "근거 없는 답 수",
+        "카드 열기 수",
+        "시작 시각",
+        "제출 시각",
       ]);
       for (const s of db.students) {
-        const l3 = db.l3[s.pair];
-        const kindLabel = !l3 ? "" : l3.demo ? "시연" : l3.messages || l3.firstThoughts ? (l3.manual ? "3차시 화면+교사 수정" : "3차시 화면") : "교사 입력";
-        const f = l3?.firstThoughts?.[s.code];
-        const mine = l3?.summariesBy?.[s.code];
-        const realL3 = l3 && !l3.demo ? l3 : undefined;
-        rows.push([
-          className(s.cls),
-          s.code,
-          shortId(s.pair),
-          kindLabel,
-          f ? f.text : l3?.firstThought,
-          f?.updatedAt,
-          ...EXPERT_IDS.flatMap((e) => (mine?.[e] ? [mine[e]!.text, mine[e]!.updatedAt] : [l3?.firstThoughts ? "" : l3?.summaries[e], ""])),
-          ...EXPERT_IDS.map((e) => l3Asked(realL3, e)),
-          (realL3?.messages ?? []).filter((m) => m.role === "expert" && !m.greeting && !m.refused && !(m.cards ?? []).length).length,
-          (realL3?.cardViews ?? []).filter((v) => v.viewer === s.code && v.action === "open").length,
-          realL3?.startedAt,
-          realL3?.submittedAt,
-        ]);
+        const me = db.l3Students?.[s.code];
+        const pairRec = db.l3[s.pair];
+        if (me) {
+          rows.push([
+            className(s.cls),
+            s.code,
+            shortId(s.pair),
+            pairRec?.manual ? "3차시 화면(조 기록은 교사 수정)" : "3차시 화면",
+            me.firstThought?.text,
+            me.firstThought?.updatedAt,
+            ...EXPERT_IDS.flatMap((e) => [me.summaries[e]?.text, me.summaries[e]?.updatedAt]),
+            ...EXPERT_IDS.map((e) => l3Asked(me, e)),
+            me.messages.filter((m) => m.role === "expert" && !m.greeting && !m.refused && !(m.cards ?? []).length).length,
+            me.cardViews.filter((v) => v.action === "open").length,
+            me.startedAt,
+            me.submittedAt,
+          ]);
+        } else if (pairRec) {
+          // 학생 화면 기록 없이 교사가 넣은 조 기록(또는 시연 기록)
+          rows.push([
+            className(s.cls),
+            s.code,
+            shortId(s.pair),
+            pairRec.demo ? "시연" : "교사 입력(조)",
+            pairRec.firstThought,
+            "",
+            ...EXPERT_IDS.flatMap((e) => [pairRec.summaries[e], ""]),
+            ...EXPERT_IDS.map(() => ""),
+            "",
+            "",
+            "",
+            "",
+          ]);
+        }
       }
       break;
     }
     case "l3-messages": {
       rows.push([
         "반",
+        "학번",
         "조",
         "전문가",
         "몇 번째 질문",
         "발화자",
-        "입력 학생",
         "내용",
         "인용 카드",
         "인용 카드 수",
@@ -125,20 +140,20 @@ export async function GET(req: Request) {
         "시연 응답",
         "모델",
       ]);
-      for (const p of db.pairs) {
-        const l3 = db.l3[p.id];
-        if (!l3 || l3.demo) continue;
+      for (const st of db.students) {
+        const l3 = db.l3Students?.[st.code];
+        if (!l3) continue;
         const turn: Record<string, number> = {};
-        for (const m of l3.messages ?? []) {
+        for (const m of l3.messages) {
           if (m.role === "student") turn[m.expert] = (turn[m.expert] ?? 0) + 1;
           const isAnswer = m.role === "expert" && !m.greeting;
           rows.push([
-            className(p.cls),
-            shortId(p.id),
+            className(st.cls),
+            st.code,
+            shortId(st.pair),
             label(m.expert),
             m.greeting ? 0 : (turn[m.expert] ?? 0),
             m.role === "student" ? "학생" : "전문가",
-            m.author,
             m.text,
             (m.cards ?? []).join(" "),
             isAnswer ? (m.cards ?? []).length : "",
@@ -156,18 +171,17 @@ export async function GET(req: Request) {
       break;
     }
     case "l3-cards": {
-      rows.push(["반", "조", "시각", "기기(입장한 학번)", "입력 학생으로 고른 학번", "전문가", "카드", "자료", "쪽", "동작", "펼친 시간(초)", "메시지 id", "카드 요약"]);
-      for (const p of db.pairs) {
-        const l3 = db.l3[p.id];
-        if (!l3 || l3.demo) continue;
-        for (const v of l3.cardViews ?? []) {
+      rows.push(["반", "학번", "조", "시각", "전문가", "카드", "자료", "쪽", "동작", "펼친 시간(초)", "메시지 id", "카드 요약"]);
+      for (const st of db.students) {
+        const l3 = db.l3Students?.[st.code];
+        if (!l3) continue;
+        for (const v of l3.cardViews) {
           const c = getCard(v.cardId);
           rows.push([
-            className(p.cls),
-            shortId(p.id),
+            className(st.cls),
+            st.code,
+            shortId(st.pair),
             v.at,
-            v.viewer,
-            v.author,
             label(v.expert),
             v.cardId,
             c?.sourceShort,

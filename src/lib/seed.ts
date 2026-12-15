@@ -65,7 +65,7 @@ export function createSeed(): DB {
   const classes = defaultClasses();
   return {
     version: 2,
-    settings: { l3MaxTurns: 5, l4MaxTurns: 5, l5ShowPreAfterSubmit: false },
+    settings: { l3MaxTurns: 10, l4MaxTurns: 5, l5ShowPreAfterSubmit: false },
     classes,
     classSettings: Object.fromEntries(classes.map((c) => [c.id, defaultClassSettings()])),
     students,
@@ -102,6 +102,7 @@ export function createSeed(): DB {
     l1: {},
     l2: {},
     l3: demoL3(pairs.map((p) => p.id)),
+    l3Students: {},
     l4: {},
     l5Individual: {},
     l5Arguments: {},

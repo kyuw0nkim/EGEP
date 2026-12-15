@@ -2,29 +2,27 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { EXPERTS, L3_GUIDE, L3_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
+import { EXPERTS, L3_GUIDE, L3_STEPS, WW2_QUESTION } from "@/lib/constants";
 import { api, isSubmitShortcut, useAutosave, useLeaveWarning } from "@/lib/client";
 import { useConfirm } from "@/components/Feedback";
 import { SaveState } from "@/components/Status";
 import { Icon } from "@/components/Icon";
-import { l3Asked, l3Participants, l3Ready } from "@/lib/logic";
+import { l3Asked, l3Ready } from "@/lib/logic";
 import { useMe } from "@/lib/useMe";
 import type { CardInfo } from "@/lib/cards";
-import { EXPERT_IDS, type ChatMessage, type ExpertId, type L3Pair } from "@/lib/types";
+import { EXPERT_IDS, type ChatMessage, type ExpertId, type L3Student } from "@/lib/types";
 
 const BADGE = "3차시 전문가 대화";
 
 interface L3View {
-  pairId: string;
   me: string;
-  members: string[];
-  l3: L3Pair | null;
+  l3: L3Student | null;
   cards: Record<string, CardInfo>;
   maxTurns: number;
   aiMode: "claude" | "gemini" | "mock";
 }
 
-/** 자동 저장 칸 이름: "first:2101" 또는 "summary:2101:politics" */
+/** 자동 저장 칸 이름: "first" 또는 "summary:politics" */
 type SaveKey = string;
 
 export default function Lesson3() {
@@ -32,18 +30,16 @@ export default function Lesson3() {
   const [view, setView] = useState<L3View | null>(null);
   const [step, setStep] = useState(1);
   const [expert, setExpert] = useState<ExpertId | null>(null);
-  const [author, setAuthor] = useState("");
   // 입력 중인 글. 서버 값보다 앞서므로, 칸마다 처음 한 번만 서버 값으로 채운다.
   const [texts, setTexts] = useState<Record<SaveKey, string>>({});
   const seeded = useRef(new Set<SaveKey>());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
 
   const autosave = useAutosave(async (value, key) => {
-    const [kind, code, exp] = key.split(":");
-    if (kind === "first") await api("/api/l3", { action: "firstThought", author: code, value });
-    else await api("/api/l3", { action: "summary", author: code, expert: exp, value });
+    const [kind, exp] = key.split(":");
+    if (kind === "first") await api("/api/l3", { action: "firstThought", value });
+    else await api("/api/l3", { action: "summary", expert: exp, value });
   });
   useLeaveWarning(autosave.status === "pending" || autosave.status === "error");
 
@@ -51,20 +47,17 @@ export default function Lesson3() {
     setView(v);
     setTexts((t) => {
       const next = { ...t };
-      for (const [code, w] of Object.entries(v.l3?.firstThoughts ?? {})) {
-        const k = `first:${code}`;
-        if (!seeded.current.has(k)) {
-          seeded.current.add(k);
-          next[k] = w.text;
-        }
+      const first = v.l3?.firstThought;
+      if (first && !seeded.current.has("first")) {
+        seeded.current.add("first");
+        next.first = first.text;
       }
-      for (const [code, rec] of Object.entries(v.l3?.summariesBy ?? {})) {
-        for (const e of EXPERT_IDS) {
-          const k = `summary:${code}:${e}`;
-          if (rec[e] && !seeded.current.has(k)) {
-            seeded.current.add(k);
-            next[k] = rec[e]!.text;
-          }
+      for (const e of EXPERT_IDS) {
+        const k = `summary:${e}`;
+        const sum = v.l3?.summaries?.[e];
+        if (sum && !seeded.current.has(k)) {
+          seeded.current.add(k);
+          next[k] = sum.text;
         }
       }
       return next;
@@ -77,17 +70,7 @@ export default function Lesson3() {
       const l3 = v.l3;
       setStep(l3?.submittedAt ? 5 : (l3?.step ?? 1));
       if (l3?.expert) setExpert(l3.expert);
-      setAuthor(v.me);
     });
-  }, [absorb]);
-
-  // 짝이 다른 기기에서 쓴 대화와 글도 보이도록 가끔 다시 불러온다.
-  useEffect(() => {
-    const t = setInterval(() => {
-      if (busyRef.current || document.hidden) return;
-      api<L3View>("/api/l3").then(absorb).catch(() => {});
-    }, 8000);
-    return () => clearInterval(t);
   }, [absorb]);
 
   if (!me || !view) return <Loading />;
@@ -99,7 +82,6 @@ export default function Lesson3() {
 
   async function act(body: Record<string, unknown>) {
     setBusy(true);
-    busyRef.current = true;
     setError("");
     try {
       await autosave.flush();
@@ -110,8 +92,7 @@ export default function Lesson3() {
       return false;
     } finally {
       setBusy(false);
-      busyRef.current = false;
-    }
+      }
   }
 
   function edit(key: SaveKey, value: string) {
@@ -139,11 +120,11 @@ export default function Lesson3() {
     }
   }
 
-  const hasFirst = Object.values(l3?.firstThoughts ?? {}).some((f) => f.text.trim()) || view.members.some((c) => texts[`first:${c}`]?.trim());
+  const hasFirst = !!(l3?.firstThought?.text.trim() || texts.first?.trim());
   const met = EXPERT_IDS.filter((e) => l3Asked(l3, e) > 0);
-  const done = [hasFirst, met.length > 0, met.length === 3, l3 ? !l3Ready(l3, view.members) : false, submitted];
+  const done = [hasFirst, met.length > 0, met.length === 3, l3 ? !l3Ready(l3) : false, submitted];
 
-  const common = { view, l3, texts, edit, act, busy, author, setAuthor, submitted, go, openExpert, expert, chatStarted };
+  const common = { view, l3, texts, edit, act, busy, submitted, go, openExpert, expert, chatStarted };
 
   return (
     <StudentShell badge={BADGE} code={me.code}>
@@ -182,7 +163,7 @@ export default function Lesson3() {
       <div className="s-between" style={{ marginTop: 10 }}>
         <SaveState status={autosave.status} onRetry={autosave.retry} />
         <span className="s-muted">
-          {shortId(view.pairId)}조, {view.members.join(", ")}
+          {view.me}
           {view.aiMode === "mock" ? ", 시연 응답 모드" : ""}
         </span>
       </div>
@@ -197,13 +178,11 @@ export default function Lesson3() {
 
 interface StepProps {
   view: L3View;
-  l3: L3Pair | null;
+  l3: L3Student | null;
   texts: Record<SaveKey, string>;
   edit: (key: SaveKey, value: string) => void;
   act: (body: Record<string, unknown>) => Promise<boolean>;
   busy: boolean;
-  author: string;
-  setAuthor: (c: string) => void;
   submitted: boolean;
   go: (n: number, e?: ExpertId) => Promise<void>;
   openExpert: (e: ExpertId) => Promise<void>;
@@ -215,43 +194,25 @@ function ExpertIcon({ id }: { id: ExpertId }) {
   return <Icon name={EXPERTS[id].icon} className={`expert-${id}`} />;
 }
 
-function AuthorToggle({ members, author, setAuthor, label }: { members: string[]; author: string; setAuthor: (c: string) => void; label: string }) {
-  if (members.length < 2) return null;
-  return (
-    <div className="s-row">
-      <span className="s-muted">{label}</span>
-      <div className="s-author" role="radiogroup" aria-label={label}>
-        {members.map((m) => (
-          <button key={m} role="radio" aria-checked={author === m} className={author === m ? "active" : ""} onClick={() => setAuthor(m)}>
-            {m}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ① 첫 생각: 학생이 각자 혼자 쓴다. 짝의 글은 보이지 않는다. */
-function StepFirst({ view, l3, texts, edit, author, setAuthor, submitted, go, chatStarted }: StepProps) {
-  const key = `first:${author}`;
-  const savedBefore = !!l3?.firstThoughts?.[author]?.text.trim();
+/* ① 첫 생각: 혼자 쓴다. */
+function StepFirst({ l3, texts, edit, submitted, go, chatStarted }: StepProps) {
+  const key = "first";
+  const savedBefore = !!l3?.firstThought?.text.trim();
   const locked = submitted || (chatStarted && savedBefore);
   const value = texts[key] ?? "";
-  const partner = view.members.filter((c) => c !== author);
   return (
     <>
       <p className="s-kicker">STEP 01 첫 생각 쓰기</p>
       <h1 className="s-title">{WW2_QUESTION}</h1>
-      <p className="s-lead">전문가를 만나기 전에, 지금의 내 생각을 각자 혼자 써 보세요. 짝의 글은 보지 않아요.</p>
+      <p className="s-lead">전문가를 만나기 전에, 지금의 내 생각을 혼자 써 보세요.</p>
 
       <div className="s-section">
-        <AuthorToggle members={view.members} author={author} setAuthor={setAuthor} label="지금 쓰는 사람" />
-        <h2 style={{ marginTop: 12 }}>{author} 학생의 첫 생각</h2>
+        <h2>나의 첫 생각</h2>
         <p className="s-hint">{L3_GUIDE.firstThoughtPrompt}</p>
         <textarea
           className="s-textarea"
           rows={6}
-          aria-label={`${author} 학생의 첫 생각`}
+          aria-label="나의 첫 생각"
           placeholder={L3_GUIDE.firstThoughtPlaceholder}
           value={value}
           disabled={locked}
@@ -260,12 +221,6 @@ function StepFirst({ view, l3, texts, edit, author, setAuthor, submitted, go, ch
         <p className="s-hint" style={{ margin: "4px 2px 0" }}>
           {locked ? "전문가와 대화를 시작해서 첫 생각은 그대로 남겨 둡니다." : `${value.trim().length}자. 대화를 시작하면 첫 생각은 고칠 수 없어요.`}
         </p>
-        {partner.length > 0 && (
-          <p className="s-muted" style={{ marginTop: 8 }}>
-            {partner.map((c) => `${c} 학생: ${l3?.firstThoughts?.[c]?.text.trim() || texts[`first:${c}`]?.trim() ? "작성함" : "아직 쓰지 않음"}`).join(", ")}
-            {view.members.length > 1 ? ". 짝도 쓰려면 위에서 쓰는 사람을 바꾸세요." : ""}
-          </p>
-        )}
       </div>
       <div className="s-section">
         <button className="btn-primary" disabled={!value.trim() && !savedBefore} onClick={() => go(2)}>
@@ -287,7 +242,7 @@ function StepChoose({ view, l3, busy, openExpert, go, expert: currentExpert }: S
         {EXPERT_IDS.map((id) => {
           const asked = l3Asked(l3, id);
           const left = view.maxTurns - asked;
-          const summarized = Object.values(l3?.summariesBy ?? {}).some((s) => s[id]?.text.trim());
+          const summarized = !!l3?.summaries?.[id]?.text.trim();
           return (
             <button
               key={id}
@@ -325,7 +280,7 @@ function StepChoose({ view, l3, busy, openExpert, go, expert: currentExpert }: S
 }
 
 /** 전문가 답 아래의 근거 카드. 누르면 요약이 펼쳐지고, 열고 닫은 기록이 남는다. */
-function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; author: string }) {
+function EvidenceCards({ msg, view }: { msg: ChatMessage; view: L3View }) {
   const [open, setOpen] = useState<Record<string, number>>({});
   const ids = msg.cards ?? [];
   if (!ids.length) return null;
@@ -338,10 +293,10 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
         delete n[id];
         return n;
       });
-      void api("/api/l3", { action: "cardView", op: "close", cardId: id, messageId: msg.id, author, ms: Date.now() - opened }).catch(() => {});
+      void api("/api/l3", { action: "cardView", op: "close", cardId: id, messageId: msg.id, ms: Date.now() - opened }).catch(() => {});
     } else {
       setOpen((o) => ({ ...o, [id]: Date.now() }));
-      void api("/api/l3", { action: "cardView", op: "open", cardId: id, messageId: msg.id, author }).catch(() => {});
+      void api("/api/l3", { action: "cardView", op: "open", cardId: id, messageId: msg.id }).catch(() => {});
     }
   }
 
@@ -375,7 +330,7 @@ function EvidenceCards({ msg, view, author }: { msg: ChatMessage; view: L3View; 
 }
 
 /* ③ 전문가와 대화 */
-function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, expert }: StepProps & { expert: ExpertId }) {
+function StepChat({ view, l3, act, busy, submitted, go, expert }: StepProps & { expert: ExpertId }) {
   const [input, setInput] = useState("");
   const chatRef = useRef<HTMLDivElement>(null);
   const messages = (l3?.messages ?? []).filter((m) => m.expert === expert);
@@ -388,7 +343,7 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
   }, [messages.length, expert, busy]);
 
   async function send() {
-    const ok = await act({ action: "chat", expert, text: input, author });
+    const ok = await act({ action: "chat", expert, text: input });
     if (ok) setInput("");
   }
 
@@ -410,9 +365,9 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
         <div className="s-chat" ref={chatRef} role="log" aria-live="polite" aria-label={`${e.name} 연구자와 나눈 대화`} tabIndex={0}>
           {messages.map((m) => (
             <div key={m.id} className={`s-msg ${m.role}`}>
-              <div className="who">{m.role === "student" ? `${m.author} 우리 질문` : `${e.name} 연구자`}</div>
+              <div className="who">{m.role === "student" ? "나의 질문" : `${e.name} 연구자`}</div>
               {m.text}
-              {m.role === "expert" && <EvidenceCards msg={m} view={view} author={author} />}
+              {m.role === "expert" && <EvidenceCards msg={m} view={view} />}
             </div>
           ))}
           {busy && (
@@ -432,7 +387,7 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
               style={{ minHeight: 80 }}
               aria-label="전문가에게 보낼 질문"
               aria-describedby="send-hint"
-              placeholder="두 사람이 상의한 질문을 입력해 보세요."
+              placeholder="궁금한 것을 입력해 보세요."
               value={input}
               onChange={(ev) => setInput(ev.target.value)}
               onKeyDown={(ev) => {
@@ -442,8 +397,7 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
             <p id="send-hint" className="s-hint" style={{ margin: "4px 2px 0" }}>
               Ctrl+Enter(맥은 ⌘+Enter)로도 보낼 수 있어요.
             </p>
-            <div className="s-between" style={{ marginTop: 8 }}>
-              <AuthorToggle members={view.members} author={author} setAuthor={setAuthor} label="지금 입력하는 사람" />
+            <div className="s-row" style={{ marginTop: 8, justifyContent: "flex-end" }}>
               <button className="btn-secondary btn-small" onClick={send} disabled={busy || !input.trim()}>
                 {busy ? "보내는 중…" : `보내기 (남은 질문 ${left})`}
               </button>
@@ -464,9 +418,9 @@ function StepChat({ view, l3, act, busy, author, setAuthor, submitted, go, exper
   );
 }
 
-/* ④ 한 줄 정리: 학생이 각자 쓴다. */
-function StepSummary({ view, l3, texts, edit, author, setAuthor, submitted, go, expert }: StepProps & { expert: ExpertId }) {
-  const key = `summary:${author}:${expert}`;
+/* ④ 한 줄 정리 */
+function StepSummary({ l3, texts, edit, submitted, go, expert }: StepProps & { expert: ExpertId }) {
+  const key = `summary:${expert}`;
   const value = texts[key] ?? "";
   const e = EXPERTS[expert];
   const asked = l3Asked(l3, expert);
@@ -477,14 +431,13 @@ function StepSummary({ view, l3, texts, edit, author, setAuthor, submitted, go, 
       <h1 className="s-title">
         <ExpertIcon id={expert} /> {e.name} 연구자의 설명을 한 줄로
       </h1>
-      <p className="s-lead">대화를 떠올리며 각자 한 문장으로 정리하세요. 두 사람의 문장은 4차시 관점 비교 표에 함께 들어가요.</p>
+      <p className="s-lead">대화를 떠올리며 한 문장으로 정리하세요. 내 문장은 4차시에 짝의 문장과 함께 관점 비교 표에 들어가요.</p>
       {asked === 0 ? (
         <p className="s-muted">이 전문가에게 먼저 질문해 보세요.</p>
       ) : (
         <div className="s-section">
-          <AuthorToggle members={view.members} author={author} setAuthor={setAuthor} label="지금 쓰는 사람" />
-          <label className="s-field-label" style={{ marginTop: 12 }}>
-            <span>{author} 학생의 한 줄 정리</span>
+          <label className="s-field-label">
+            <span>나의 한 줄 정리</span>
             <textarea
               className="s-textarea"
               rows={2}
@@ -517,10 +470,9 @@ function StepSummary({ view, l3, texts, edit, author, setAuthor, submitted, go, 
 }
 
 /* ⑤ 제출 */
-function StepSubmit({ view, l3, act, busy, submitted, go }: StepProps) {
+function StepSubmit({ l3, act, busy, submitted, go }: StepProps) {
   const confirm = useConfirm();
-  const problem = l3 ? l3Ready(l3, view.members) : "첫 생각을 먼저 써 주세요.";
-  const who = l3 ? l3Participants(l3, view.members) : [];
+  const problem = l3 ? l3Ready(l3) : "첫 생각을 먼저 써 주세요.";
 
   async function submit() {
     const ok = await confirm({
@@ -535,7 +487,7 @@ function StepSubmit({ view, l3, act, busy, submitted, go }: StepProps) {
     <>
       <p className="s-kicker">STEP 05 제출</p>
       <h1 className="s-title">{submitted ? "제출했어요. 수고했어요!" : "세 전문가와의 대화를 정리했나요?"}</h1>
-      <p className="s-lead">세 전문가를 모두 만나고, 각자 세 개의 한 줄 정리를 써야 제출할 수 있어요.</p>
+      <p className="s-lead">세 전문가를 모두 만나고, 세 개의 한 줄 정리를 써야 제출할 수 있어요.</p>
       <table className="s-table">
         <thead>
           <tr>
@@ -553,11 +505,7 @@ function StepSubmit({ view, l3, act, busy, submitted, go }: StepProps) {
               </td>
               <td>{l3Asked(l3, id)}</td>
               <td>
-                {(who.length ? who : view.members).map((c) => (
-                  <div key={c}>
-                    <span className="s-muted">{c}</span> {l3?.summariesBy?.[c]?.[id]?.text.trim() || <span className="s-muted">비어 있음</span>}
-                  </div>
-                ))}
+                <div>{l3?.summaries?.[id]?.text.trim() || <span className="s-muted">비어 있음</span>}</div>
                 {!submitted && (
                   <button className="btn-ghost" onClick={() => go(l3Asked(l3, id) ? 4 : 3, id)} style={{ marginTop: 4 }}>
                     {l3Asked(l3, id) ? "정리 고치기" : "만나러 가기"}

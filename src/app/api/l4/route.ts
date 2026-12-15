@@ -12,10 +12,19 @@ export const maxDuration = 60;
 
 async function view(pairId: string, cls: string) {
   const db = await getDb();
+  const members = pairMembers(db, pairId);
+  // 3차시는 1인 학습이었다. 4차시에는 짝 두 사람의 3차시 활동을 처음부터 함께 본다.
+  const l3Talks = Object.fromEntries(
+    members.flatMap((code) => {
+      const r = db.l3Students?.[code];
+      return r ? [[code, { firstThought: r.firstThought?.text ?? "", summaries: r.summaries, messages: r.messages.filter((m) => !m.greeting) }]] : [];
+    }),
+  );
   return {
     pairId,
-    members: pairMembers(db, pairId),
+    members,
     l3: db.l3[pairId] ?? null,
+    l3Talks,
     l4: db.l4[pairId] ?? null,
     factors: db.factors,
     sources: db.sources.map((s) => ({ id: s.id, title: s.title, expert: s.expert })),

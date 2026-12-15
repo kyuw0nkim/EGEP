@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { TeacherCtx, type TeacherState } from "@/components/TeacherContext";
+import { TeacherCtx, useTeacherAction, type TeacherState } from "@/components/TeacherContext";
 import { api, useDocumentTitle, usePolling } from "@/lib/client";
 import { LESSON_TITLES } from "@/lib/constants";
 import { setTeacherClass } from "@/lib/teacherApi";
@@ -110,6 +110,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
             <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
               <AiChips state={data} />
               <span className="chip blue">학생 화면: {LESSON_TITLES[data.settings.activeLesson]}</span>
+              <OpenLessonButton pathname={pathname} state={data} />
             </span>
           </header>
           <main className="t-content" id="main" tabIndex={-1} key={data.cls}>
@@ -118,6 +119,33 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         </div>
       </div>
     </TeacherCtx.Provider>
+  );
+}
+
+/**
+ * 차시 화면(/teacher/l3 등)을 보고 있을 때, 그 차시를 이 반 학생 화면에 바로 여는 버튼.
+ * 1, 2차시는 한 시간에 함께 진행하므로 같은 차시로 본다.
+ */
+function OpenLessonButton({ pathname, state }: { pathname: string | null; state: TeacherState }) {
+  const act = useTeacherAction();
+  const [busy, setBusy] = useState(false);
+  const m = /^\/teacher\/l([1-5])$/.exec(pathname ?? "");
+  if (!m) return null;
+  const n = Number(m[1]) === 2 ? 1 : Number(m[1]);
+  const className = state.classes.find((c) => c.id === state.cls)?.name ?? `${state.cls}반`;
+  if (state.settings.activeLesson === n) return <span className="chip green">이 차시가 학생 화면에 열려 있음</span>;
+  return (
+    <button
+      className="t-btn small primary"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        await act({ action: "settings", patch: { activeLesson: n } }, `${className}에 ${LESSON_TITLES[n]}을(를) 열었습니다. 학생 화면도 곧 바뀝니다.`);
+        setBusy(false);
+      }}
+    >
+      {n === 1 ? "1, 2차시" : `${n}차시`}를 {className} 학생 화면에 열기
+    </button>
   );
 }
 

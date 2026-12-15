@@ -185,7 +185,7 @@ export async function POST(req: Request) {
       await mutate((db) => {
         if (kind === "l1" && db.l1[id]) delete db.l1[id].submittedAt;
         if (kind === "l2" && db.l2[id]) delete db.l2[id].submittedAt;
-        if (kind === "l3" && db.l3[id]) delete db.l3[id].submittedAt;
+        if (kind === "l3" && db.l3Students?.[id]) delete db.l3Students[id].submittedAt;
         if (kind === "l4" && db.l4[id]) delete db.l4[id].submittedAt;
         if (kind === "l5i" && db.l5Individual[id]) delete db.l5Individual[id].submittedAt;
         if (kind === "l5a" && db.l5Arguments[id]) delete db.l5Arguments[id].submittedAt;

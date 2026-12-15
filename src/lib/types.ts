@@ -36,7 +36,7 @@ export interface Factor {
 
 /** 모든 반에 똑같이 쓰는 설정 */
 export interface Settings {
-  /** 3차시 전문가별 최대 질문 수 */
+  /** 3차시 전문가별 최대 질문 수 (학생 한 명 기준) */
   l3MaxTurns: number;
   /** 4차시 전문가별 최대 질문 턴 */
   l4MaxTurns: number;
@@ -50,7 +50,7 @@ export interface ClassSettings {
   activeLesson: LessonNo;
   /** 4차시 설명문 게시판을 학생에게 공개 */
   boardPublished: boolean;
-  /** 5차시 개인 사례 논증 단계 열림 */
+  /** 5차시 개인 사례 논설문 단계 열림 */
   l5CaseOpen: boolean;
   /** 5차시 개인 사후 응답 마감 */
   l5IndividualClosed: boolean;
@@ -90,10 +90,26 @@ export interface CardView {
   ms?: number;
 }
 
+/** 3차시 학생 한 명의 기록. 3차시는 1인 학습이라 첫 생각, 대화, 카드 열람, 정리, 제출이 모두 학생별이다. */
+export interface L3Student {
+  firstThought?: L3Text;
+  summaries: Partial<Record<ExpertId, L3Text>>;
+  /** 세 전문가와 나눈 대화 전체 */
+  messages: ChatMessage[];
+  /** 근거 카드 열람 기록 */
+  cardViews: CardView[];
+  /** 학생 화면 단계: 1 첫 생각, 2 전문가 고르기, 3 대화, 4 한 줄 정리, 5 제출 */
+  step?: number;
+  /** 지금 만나고 있는 전문가 */
+  expert?: ExpertId;
+  startedAt: string;
+  updatedAt: string;
+  submittedAt?: string;
+}
+
 /**
- * 3차시 조 기록. 4차시가 firstThought, summaries, visited를 불러온다.
- * 3차시 화면에서 학생이 쓰면 학생별 기록(firstThoughts, summariesBy)에서 이 세 칸을 다시 만든다.
- * 3차시를 하지 않은 조는 교사가 세 칸을 직접 넣을 수 있다.
+ * 4차시가 불러오는 3차시 조 기록. 짝 두 사람의 3차시 기록(l3Students)에서 다시 만든다.
+ * 3차시를 하지 않은 조는 교사가 firstThought, summaries를 직접 넣을 수 있다.
  */
 export interface L3Pair {
   firstThought: string;
@@ -106,17 +122,7 @@ export interface L3Pair {
   firstThoughts?: Record<string, L3Text>;
   /** 학생별 전문가 한 줄 정리 (학번 → 전문가 → 글) */
   summariesBy?: Record<string, Partial<Record<ExpertId, L3Text>>>;
-  /** 세 전문가와 나눈 대화 전체 */
-  messages?: ChatMessage[];
-  /** 근거 카드 열람 기록 */
-  cardViews?: CardView[];
-  /** 학생 화면 단계: 1 첫 생각, 2 전문가 고르기, 3 대화, 4 한 줄 정리, 5 제출 */
-  step?: number;
-  /** 지금 만나고 있는 전문가 */
-  expert?: ExpertId;
-  startedAt?: string;
   updatedAt?: string;
-  submittedAt?: string;
 }
 
 export type ChatMode = "l3-chat" | "l4-compare" | "l4-review";
@@ -175,7 +181,7 @@ export interface L4Pair {
 
 export type ArgumentFieldKey = "argument" | "claim" | "counter" | "response";
 
-/** 5차시 사례 논증문 (학생 1인이 쓴다) */
+/** 5차시 사례 논설문 (학생 1인이 쓴다) */
 export interface L5Argument {
   fields: Partial<Record<ArgumentFieldKey, string>>;
   updatedAt: string;
@@ -227,6 +233,8 @@ export interface DB {
   l1: Record<string, Writing>;
   l2: Record<string, L2Response>;
   l3: Record<string, L3Pair>;
+  /** 3차시 학생별 기록 (학번 → 기록) */
+  l3Students: Record<string, L3Student>;
   l4: Record<string, L4Pair>;
   l5Individual: Record<string, Writing>;
   l5Arguments: Record<string, L5Argument>;

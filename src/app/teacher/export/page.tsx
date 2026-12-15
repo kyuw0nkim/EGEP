@@ -11,7 +11,7 @@ const ITEMS = [
   { kind: "l4", label: "4차시 조별 결과 (인과관계 지도, 관점 순위, 최종 설명문)", rq: "RQ2" },
   { kind: "l4-messages", label: "4차시 전문가 대화 로그 (관점 비교, 초안 검토)", rq: "RQ2" },
   { kind: "l4-drafts", label: "4차시 설명문 버전 기록", rq: "RQ2" },
-  { kind: "l5-arguments", label: "5차시 개인 사례 논증문", rq: "RQ3" },
+  { kind: "l5-arguments", label: "5차시 개인 사례 논설문", rq: "RQ3" },
   { kind: "events", label: "활동 이벤트 로그 (입장, 단계 이동, 제출 등)", rq: "" },
 ];
 
