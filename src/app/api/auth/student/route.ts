@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { jsonError, setStudentCookie } from "@/lib/auth";
 import { studentSession, logEvent } from "@/lib/db";
 import { readJson, str } from "@/lib/api";
+import { withErrors } from "@/lib/route";
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const body = await readJson(req);
   const code = str(body.code, 20).trim().toUpperCase();
   const session = code ? await studentSession(code) : null;
@@ -14,3 +15,5 @@ export async function POST(req: Request) {
   setStudentCookie(res, student.code);
   return res;
 }
+
+export const POST = withErrors(handlePOST);

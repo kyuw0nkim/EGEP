@@ -2,17 +2,18 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
 import { getDb, logEvent, mutate, now } from "@/lib/db";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function handleGET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   return NextResponse.json({ writing: (await (await getDb())).l1[s.code] ?? null });
 }
 
 /** 1차시 사전 글쓰기: 저장(save) / 제출(submit). 제출 후에는 고칠 수 없다. */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const blocked = await requireActiveLesson(s, 1);
@@ -31,3 +32,6 @@ export async function POST(req: Request) {
   });
   return NextResponse.json({ writing });
 }
+
+export const GET = withErrors(handleGET);
+export const POST = withErrors(handlePOST);

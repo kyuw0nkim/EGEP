@@ -41,7 +41,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   if (!data)
     return (
       <div className="t-login" role="status" aria-live="polite">
-        {error ? "서버에 연결할 수 없습니다. 다시 시도하는 중…" : "불러오는 중…"}
+        {error ? <ServerError error={error} /> : "불러오는 중…"}
       </div>
     );
   const ready = data.cls === cls;
@@ -100,7 +100,9 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           <OfflineBanner teacher />
           {error && error.status !== 401 && (
             <div className="offline-banner t" role="alert">
-              서버와 연결이 불안정합니다. 지금 보이는 내용이 최신이 아닐 수 있어요. 다시 연결을 시도하는 중…
+              {error.status === 0
+                ? "서버와 연결이 불안정합니다. 지금 보이는 내용이 최신이 아닐 수 있어요. 다시 연결을 시도하는 중…"
+                : `${error.message} 지금 보이는 내용이 최신이 아닐 수 있어요. 다시 시도하는 중…`}
             </div>
           )}
           <header className="t-top">
@@ -119,6 +121,22 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         </div>
       </div>
     </TeacherCtx.Provider>
+  );
+}
+
+/** 처음 불러오기에 실패했을 때: 연결 자체가 안 되는지, 서버가 오류를 냈는지 구분해 원인을 보여 준다. */
+function ServerError({ error }: { error: Error & { status?: number; detail?: string } }) {
+  if (error.status === 0) return <>서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요. 다시 시도하는 중…</>;
+  return (
+    <div style={{ display: "grid", gap: 8, maxWidth: 560, textAlign: "left" }}>
+      <strong>서버 오류로 교사 화면을 불러오지 못했습니다. 다시 시도하는 중…</strong>
+      <span>{error.message}</span>
+      {error.detail && error.detail !== error.message && (
+        <small style={{ color: "var(--t-muted)", wordBreak: "break-all" }}>
+          오류 {error.status}: {error.detail}
+        </small>
+      )}
+    </div>
   );
 }
 

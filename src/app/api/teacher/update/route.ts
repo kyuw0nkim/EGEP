@@ -5,12 +5,13 @@ import { aiMode, testAi } from "@/lib/ai";
 import { classSettings, getDb, logEvent, mutate, now, recordAi, replaceDb } from "@/lib/db";
 import { classRoster, createSeed, demoL3 } from "@/lib/seed";
 import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student } from "@/lib/types";
+import { withErrors } from "@/lib/route";
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
 
 const CATEGORY_WORDS: Record<string, ExpertId> = { 정치: "politics", 경제: "economy", 사회문화: "society", 사회: "society", 문화: "society" };
 
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const denied = await requireTeacher();
   if (denied) return denied;
   const body = await readJson<Record<string, unknown>>(req);
@@ -219,3 +220,5 @@ export async function POST(req: Request) {
   }
   return NextResponse.json({ ok: true });
 }
+
+export const POST = withErrors(handlePOST);

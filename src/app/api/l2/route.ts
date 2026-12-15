@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireActiveLesson, requireStudent, str } from "@/lib/api";
 import { getDb, logEvent, mutate, now } from "@/lib/db";
+import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function handleGET() {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const db = await getDb();
@@ -13,7 +14,7 @@ export async function GET() {
 }
 
 /** 2차시 배경지식 확인: 문항별 답 저장(save) / 제출(submit) */
-export async function POST(req: Request) {
+async function handlePOST(req: Request) {
   const s = await requireStudent();
   if (s instanceof NextResponse) return s;
   const blocked = await requireActiveLesson(s, 2);
@@ -33,3 +34,6 @@ export async function POST(req: Request) {
   });
   return NextResponse.json({ response });
 }
+
+export const GET = withErrors(handleGET);
+export const POST = withErrors(handlePOST);
