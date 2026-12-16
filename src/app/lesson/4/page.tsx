@@ -450,11 +450,15 @@ function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAut
 
       <div className="s-section">
         <h2>비교하며 알게 된 점</h2>
+        <p id="compare-hint" className="s-hint" style={{ margin: "0 2px 6px" }}>
+          세 전문가의 설명은 어떤 점이 달랐나요? 한 전문가의 설명만으로 전쟁이 일어난 이유를 모두 설명할 수 있었을까요? 두 사람이 이야기한 내용을 적어 보세요.
+        </p>
         <textarea
           className="s-textarea"
           rows={4}
           aria-label="비교하며 알게 된 점"
-          placeholder="각 전문가가 강조한 것과 충분히 설명하지 못한 것을 정리해 보세요."
+          aria-describedby="compare-hint"
+          placeholder="두 사람이 이야기한 내용을 적어 보세요."
           value={texts.comparisonNote}
           disabled={submitted}
           onChange={(e) => edit("comparisonNote", e.target.value)}

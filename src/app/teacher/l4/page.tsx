@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Stat } from "@/components/Stat";
-import { useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
+import { useClear, useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
 import { fmtTime } from "@/lib/client";
 import { EXPERTS, L4_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
 import { factorLabel, perspectiveTags } from "@/lib/logic";
@@ -12,6 +12,7 @@ export default function TeacherL4() {
   const { state } = useTeacher();
   const act = useTeacherAction();
   const reopen = useReopen();
+  const clear = useClear();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [compare, setCompare] = useState<string[]>([]);
@@ -164,6 +165,14 @@ export default function TeacherL4() {
                   onClick={() => void reopen("l4", detailPost.pairId, `${shortId(detailPost.pairId)}조`, "4차시 설명문의")}
                 >
                   제출 취소(다시 열기)
+                </button>
+              )}
+              {detailPost.l4 && (
+                <button
+                  className="t-btn small danger"
+                  onClick={() => void clear("l4", detailPost.pairId, `${shortId(detailPost.pairId)}조`, "4차시 기록")}
+                >
+                  4차시 기록 초기화
                 </button>
               )}
               <button className="t-btn small" onClick={() => setDetail(null)}>

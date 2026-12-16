@@ -2,12 +2,26 @@ import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { readJson, requireTeacher, str } from "@/lib/api";
 import { aiMode, testAi } from "@/lib/ai";
-import { classSettings, getDb, logEvent, mutate, now, recordAi, replaceDb } from "@/lib/db";
+import { classSettings, findStudent, getDb, logEvent, mutate, now, recordAi, replaceDb, syncL3Pair } from "@/lib/db";
 import { classRoster, createSeed, demoL3 } from "@/lib/seed";
-import { EXPERT_IDS, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student } from "@/lib/types";
+import { EXPERT_IDS, type DB, type ExpertId, type Factor, type ClassSettings, type LessonNo, type Pair, type Settings, type Source, type Student } from "@/lib/types";
 import { withErrors } from "@/lib/route";
 
 const isExpert = (v: unknown): v is ExpertId => typeof v === "string" && (EXPERT_IDS as string[]).includes(v);
+
+/**
+ * 학생 한 명의 3차시 기록을 지운 뒤 4차시가 불러오는 조 기록을 다시 맞춘다.
+ * 짝도 기록이 없으면 처음처럼 시연 기록으로 돌린다. 교사가 직접 입력한 조 기록은 그대로 둔다.
+ */
+function resyncL3(db: DB, pairId: string) {
+  if (db.l3[pairId]?.manual) return;
+  const members = db.students.filter((s) => s.pair === pairId).map((s) => s.code);
+  if (members.some((c) => db.l3Students?.[c])) syncL3Pair(db, pairId);
+  else db.l3[pairId] = demoL3([pairId])[pairId];
+}
+
+const CLEAR_KINDS = ["l1", "l2", "l3", "l4", "l5i", "l5a", "all"] as const;
+type ClearKind = (typeof CLEAR_KINDS)[number];
 
 const CATEGORY_WORDS: Record<string, ExpertId> = { 정치: "politics", 경제: "economy", 사회문화: "society", 사회: "society", 문화: "society" };
 
@@ -192,6 +206,62 @@ async function handlePOST(req: Request) {
         if (kind === "l5a" && db.l5Arguments[id]) delete db.l5Arguments[id].submittedAt;
         logEvent(db, "teacher", "reopen", { kind, id });
       });
+      break;
+    }
+    case "clear": {
+      // 학생 한 명(4차시는 조 하나)의 기록을 지워 처음부터 다시 쓰게 한다. 다른 학생 기록은 건드리지 않는다.
+      // 이벤트 로그는 연구 기록이므로 지우지 않고, 초기화했다는 기록을 남긴다.
+      const kind = str(body.kind, 10) as ClearKind;
+      const id = str(body.id, 20);
+      if (!CLEAR_KINDS.includes(kind)) return jsonError("알 수 없는 기록입니다.");
+      if (kind === "l4" ? !db0.pairs.some((p) => p.id === id) : !findStudent(db0, id)) return jsonError("명단에 없는 학번(조)입니다.");
+      await mutate((db) => {
+        if (kind === "l4") {
+          delete db.l4[id];
+        } else {
+          const s = findStudent(db, id);
+          if (!s) return;
+          const code = s.code;
+          const all = kind === "all";
+          if (all || kind === "l1") delete db.l1[code];
+          if (all || kind === "l2") delete db.l2[code];
+          if (all || kind === "l3") {
+            if (db.l3Students?.[code]) delete db.l3Students[code];
+            resyncL3(db, s.pair);
+          }
+          if (all || kind === "l5i") delete db.l5Individual[code];
+          if (all || kind === "l5a") delete db.l5Arguments[code];
+          if (all) delete db.reviews[code];
+        }
+        logEvent(db, "teacher", "clear", { kind, id });
+      });
+      break;
+    }
+    case "l3DeleteTurn": {
+      // 3차시 대화에서 학생 질문 한 개와 그 질문에 대한 전문가 답을 지운다. 제출했으면 다시 쓸 수 있게 연다.
+      const code = str(body.code, 20);
+      const messageId = str(body.messageId, 40);
+      const student = findStudent(db0, code);
+      if (!student) return jsonError("명단에 없는 학번입니다.");
+      const removed = await mutate((db) => {
+        const l3 = db.l3Students?.[student.code];
+        if (!l3) return null;
+        const i = l3.messages.findIndex((m) => m.id === messageId && m.role === "student");
+        if (i < 0) return null;
+        const q = l3.messages[i];
+        // 같은 전문가의 바로 다음 답(인사 제외)이 이 질문의 답이다.
+        const j = l3.messages.findIndex((m, k) => k > i && m.expert === q.expert && m.role === "expert" && !m.greeting);
+        const next = l3.messages.findIndex((m, k) => k > i && m.expert === q.expert && m.role === "student");
+        const answer = j >= 0 && (next < 0 || j < next) ? l3.messages[j] : undefined;
+        l3.messages = l3.messages.filter((m) => m !== q && m !== answer);
+        delete l3.submittedAt;
+        if (l3.step === 5) l3.step = 4;
+        l3.updatedAt = now();
+        resyncL3(db, student.pair);
+        logEvent(db, "teacher", "l3.deleteTurn", { code: student.code, expert: q.expert, question: q.text, answer: answer?.text ?? "" });
+        return q;
+      });
+      if (!removed) return jsonError("지울 대화를 찾지 못했습니다. 화면을 새로 고쳐 주세요.");
       break;
     }
     case "aiTest": {
