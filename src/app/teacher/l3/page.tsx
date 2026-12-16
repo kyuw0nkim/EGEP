@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Stat } from "@/components/Stat";
-import { useReopen, useTeacher } from "@/components/TeacherContext";
+import { useClear, useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
+import { useConfirm } from "@/components/Feedback";
 import { fmtTime } from "@/lib/client";
 import { getCard } from "@/lib/cards";
 import { EXPERTS, L3_STEPS, WW2_QUESTION, shortId } from "@/lib/constants";
@@ -16,6 +17,7 @@ const noEvidence = (m: ChatMessage) => m.role === "expert" && !m.greeting && !m.
 export default function TeacherL3() {
   const { state } = useTeacher();
   const reopen = useReopen();
+  const clear = useClear();
   const [detail, setDetail] = useState<string | null>(null);
   const max = state.settings.l3MaxTurns;
 
@@ -102,13 +104,22 @@ export default function TeacherL3() {
                 })}
                 <td>{r.noEvidence ? <span className="chip">{r.noEvidence}</span> : 0}</td>
                 <td>{r.opens}</td>
-                <td>
+                <td style={{ whiteSpace: "nowrap" }}>
                   {r.l3?.submittedAt ? (
                     <span className="chip green">제출</span>
                   ) : r.l3 ? (
                     <span className="chip orange">진행 중</span>
                   ) : (
                     <span className="chip gray">미시작</span>
+                  )}
+                  {r.l3 && (
+                    <button
+                      className="t-btn small danger"
+                      style={{ marginLeft: 6 }}
+                      onClick={() => void clear("l3", r.code, `${r.code} 학생`, "3차시 기록")}
+                    >
+                      초기화
+                    </button>
                   )}
                 </td>
                 <td>
@@ -134,20 +145,42 @@ export default function TeacherL3() {
                   제출 취소(다시 열기)
                 </button>
               )}
+              <button className="t-btn small danger" onClick={() => void clear("l3", detailRow.code, `${detailRow.code} 학생`, "3차시 기록")}>
+                3차시 기록 초기화
+              </button>
               <button className="t-btn small" onClick={() => setDetail(null)}>
                 닫기
               </button>
             </span>
           </div>
-          <StudentDetail l3={detailRow.l3} />
+          <p className="t-help" style={{ margin: "8px 0 0" }}>
+            대화에서 학생 질문 옆의 &quot;이 턴 삭제&quot;를 누르면 그 질문과 전문가 답이 지워지고, 학생은 그 질문 횟수만큼 다시 물어볼 수 있습니다. 제출한 학생이면 제출도 함께 취소됩니다. 모든 질문을 지우면 첫 생각도 다시 고칠 수 있습니다.
+          </p>
+          <StudentDetail code={detailRow.code} l3={detailRow.l3} />
         </div>
       )}
     </>
   );
 }
 
-function StudentDetail({ l3 }: { l3: L3Student }) {
+function StudentDetail({ code, l3 }: { code: string; l3: L3Student }) {
   const views = l3.cardViews;
+  const confirm = useConfirm();
+  const act = useTeacherAction();
+  async function deleteTurn(m: ChatMessage) {
+    const ok = await confirm({
+      title: `${code} 학생의 이 질문과 답을 지울까요?`,
+      body: (
+        <>
+          <p style={{ whiteSpace: "pre-wrap" }}>질문: {m.text}</p>
+          <p>{EXPERTS[m.expert].label} 전문가의 답도 함께 지워집니다. 학생은 화면을 새로 고친 뒤 다시 질문할 수 있습니다. 되돌릴 수 없습니다.</p>
+        </>
+      ),
+      tone: "danger",
+      confirmLabel: "이 턴 삭제",
+    });
+    if (ok) await act({ action: "l3DeleteTurn", code, messageId: m.id }, "질문과 답을 지웠습니다.");
+  }
   return (
     <div className="t-grid2" style={{ marginTop: 12 }}>
       <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
@@ -212,6 +245,11 @@ function StudentDetail({ l3 }: { l3: L3Student }) {
                     <div className="who">
                       {m.role === "student" ? "학생" : m.greeting ? "고정 인사" : `${EXPERTS[m.expert].label} 전문가`} {fmtTime(m.at)}
                       {m.role === "expert" && !m.greeting && (m.mock ? " 시연 응답" : m.model ? ` 실제 응답(${m.model})` : "")}
+                      {m.role === "student" && (
+                        <button className="t-btn small danger" style={{ marginLeft: 6, padding: "0 6px" }} onClick={() => void deleteTurn(m)}>
+                          이 턴 삭제
+                        </button>
+                      )}
                     </div>
                     {m.text}
                     {m.role === "expert" && !m.greeting && (

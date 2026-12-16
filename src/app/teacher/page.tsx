@@ -47,7 +47,8 @@ export default function TeacherSetup() {
         <a href="#sec-lists">요인, 문항</a>
         <a href="#sec-case">5차시 사례 자료</a>
         <a href="#sec-l4">3, 4차시 설정</a>
-        <a href="#sec-reset">초기화</a>
+        <a href="#sec-clear">학생 기록 초기화</a>
+        <a href="#sec-reset">전체 초기화</a>
       </nav>
 
       <section className="t-card t-section" id="sec-lesson" aria-labelledby="h-lesson">
@@ -119,6 +120,8 @@ export default function TeacherSetup() {
         </div>{" "}
         {note("turns")}
       </section>
+
+      <ClearStudents />
 
       <section className="t-card t-section" id="sec-reset" aria-labelledby="h-reset" style={{ borderColor: "var(--t-danger-line)" }}>
         <h2 id="h-reset" style={{ marginTop: 0 }}>전체 초기화</h2>
@@ -510,6 +513,65 @@ function CaseMaterial({ run, note }: { run: Run; note: Note }) {
           자료 저장
         </button>
         {note("case")}
+      </div>
+    </section>
+  );
+}
+
+/** 학번을 골라 그 학생들의 1~5차시 개인 기록만 지운다. 다른 학생 기록과 명단, 설정은 그대로 둔다. */
+function ClearStudents() {
+  const { reload } = useTeacher();
+  const confirm = useConfirm();
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const codes = [...new Set(text.split(/[\s,]+/).map((c) => c.trim().toUpperCase()).filter(Boolean))];
+
+  async function clearAll() {
+    if (!codes.length) return;
+    const ok = await confirm({
+      title: `${codes.join(", ")} 학생의 기록을 지울까요?`,
+      body: (
+        <>
+          <p>이 학생들의 1차시 글, 2차시 응답, 3차시 대화와 정리, 5차시 글, 교사 검토 메모가 지워지고 처음 상태로 돌아갑니다. 되돌릴 수 없습니다.</p>
+          <p>적지 않은 다른 학생의 기록은 바뀌지 않습니다. 4차시는 짝과 함께 쓰는 조 기록이라 여기서 지우지 않습니다. 4차시 화면의 &quot;전체 과정 보기&quot;에서 조별로 초기화하세요.</p>
+        </>
+      ),
+      tone: "danger",
+      requireText: "초기화",
+      confirmLabel: "기록 지우기",
+    });
+    if (!ok) return;
+    const done: string[] = [];
+    try {
+      for (const code of codes) {
+        await teacherUpdate({ action: "clear", kind: "all", id: code });
+        done.push(code);
+      }
+      setMsg({ text: `${done.join(", ")} 학생의 기록을 지웠습니다.` });
+      setText("");
+    } catch (e) {
+      setMsg({ text: `${done.length ? `${done.join(", ")}까지 지웠습니다. ` : ""}${codes[done.length]}: ${(e as Error).message}`, error: true });
+    }
+    await reload();
+  }
+
+  return (
+    <section className="t-card t-section" id="sec-clear" aria-labelledby="h-clear" style={{ borderColor: "var(--t-danger-line)" }}>
+      <h2 id="h-clear" style={{ marginTop: 0 }}>학생 기록 초기화</h2>
+      <p className="t-help">
+        시험 삼아 입장한 학번이나 다시 써야 하는 학생의 기록만 지웁니다. 학번을 쉼표나 띄어쓰기로 나눠 적습니다(예: 2401, 2402, 2101). 다른 반 학번도 적을 수 있습니다. 3차시 기록만 지우거나 대화 한 턴만 지우려면 3차시 화면의 학생 줄에서 하세요.
+      </p>
+      <div className="t-toolbar">
+        <label className="sr-only" htmlFor="clear-codes">초기화할 학번</label>
+        <input id="clear-codes" className="t-input" value={text} onChange={(e) => setText(e.target.value)} placeholder="2401, 2402, 2101" style={{ maxWidth: 320 }} />
+        <button className="t-btn danger" disabled={!codes.length} onClick={() => void clearAll()}>
+          이 학생들 기록 지우기
+        </button>
+        {msg && (
+          <span className={`t-msg ${msg.error ? "error" : "ok"}`} role={msg.error ? "alert" : "status"}>
+            {msg.text}
+          </span>
+        )}
       </div>
     </section>
   );

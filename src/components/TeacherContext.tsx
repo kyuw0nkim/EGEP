@@ -65,3 +65,29 @@ export function useReopen() {
     [confirm, act],
   );
 }
+
+export type ClearKind = "l1" | "l2" | "l3" | "l4" | "l5i" | "l5a" | "all";
+
+/** '기록 초기화' 공통 흐름: 학생 한 명(4차시는 조 하나)의 기록을 지워 처음부터 다시 쓰게 한다. */
+export function useClear() {
+  const confirm = useConfirm();
+  const act = useTeacherAction();
+  return useCallback(
+    async (kind: ClearKind, id: string, who: string, what: string) => {
+      const ok = await confirm({
+        title: `${who}의 ${what}을(를) 초기화할까요?`,
+        body: (
+          <>
+            <p>{who}이(가) 쓴 {what}이(가) 지워지고 처음 상태로 돌아갑니다. 학생은 화면을 새로 고친 뒤 처음부터 다시 씁니다. 되돌릴 수 없으니 필요하면 먼저 데이터 내보내기로 백업해 두세요.</p>
+            <p>다른 학생의 기록은 바뀌지 않습니다. 활동 이벤트 로그에는 초기화했다는 기록이 남습니다.</p>
+          </>
+        ),
+        tone: "danger",
+        confirmLabel: "초기화",
+      });
+      if (!ok) return false;
+      return act({ action: "clear", kind, id }, `${who}의 ${what}을(를) 초기화했습니다.`);
+    },
+    [confirm, act],
+  );
+}
