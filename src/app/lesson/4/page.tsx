@@ -323,7 +323,7 @@ function StepCompare({ view, l4, texts, edit, act, busy, preview, author, setAut
     <>
       <p className="s-kicker">STEP 02 서로 다른 관점 비교하기</p>
       <h1 className="s-title">전문가들은 왜 다르게 설명할까?</h1>
-      <p className="s-lead">각 전문가의 설명이 무엇을 강조하고, 어떤 부분을 충분히 설명하지 못하는지 이야기해 보세요.</p>
+      <p className="s-lead">세 전문가의 설명을 나란히 놓고 어떤 점이 다른지, 한 전문가의 설명만으로 전쟁이 일어난 이유를 모두 설명할 수 있는지 짝과 이야기해 보세요.</p>
 
       <table className="s-table">
         <thead>
