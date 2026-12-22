@@ -7,7 +7,7 @@ import { withErrors } from "@/lib/route";
 
 export const dynamic = "force-dynamic";
 
-const FIELD_KEYS: ArgumentFieldKey[] = ["argument", "claim", "counter", "response"];
+const FIELD_KEYS: ArgumentFieldKey[] = ["argument", "claim", "article", "counter", "response"];
 
 /** 5차시는 모두 개인 활동이다: ① 사후 응답(1차시와 같은 질문) → ② 사례 자료를 읽고 개인 논설문 */
 async function view(s: Student) {
@@ -65,7 +65,8 @@ async function handlePOST(req: Request) {
     const fields: Partial<Record<ArgumentFieldKey, string>> = {};
     for (const k of FIELD_KEYS) fields[k] = str(raw[k], 10000);
     const submit = action === "submitArgument";
-    if (submit && (!fields.argument?.trim() || !fields.claim?.trim())) return jsonError("논설문과 핵심 주장을 채운 뒤 제출해 주세요.");
+    if (submit && (!fields.argument?.trim() || !fields.claim?.trim() || !fields.article?.trim()))
+      return jsonError("논설문, 핵심 주장, 기사 마지막 문단을 모두 채운 뒤 제출해 주세요.");
     await mutate((d) => {
       d.l5Arguments[s.code] = { fields, updatedAt: now(), ...(submit ? { submittedAt: now() } : {}) };
       if (submit) logEvent(d, s.code, "l5.argument.submit", { length: fields.argument?.length ?? 0 });

@@ -111,22 +111,50 @@ export const L3_GUIDE = {
 
 export const L4_STEPS = ["이어가기", "관점 비교", "원인 연결", "공동 글쓰기", "Wrap-up"];
 
-export const ARGUMENT_FIELDS: { key: ArgumentFieldKey; label: string; hint: string; rows: number }[] = [
+/** 5차시 STEP 2 화면에 쓰는 칸 (학생이 채움). lead가 있으면 학생이 쓴 글 앞에 고정 첫 문장으로 붙는다. */
+export const ARGUMENT_FIELDS: { key: ArgumentFieldKey; label: string; hint: string; rows: number; lead?: string }[] = [
   {
     key: "argument",
     label: "논설문",
     hint: "현대 전쟁은 왜 일어나는지, 나의 설명을 근거와 함께 써 보세요. 서론, 본론, 결론이 드러나게 씁니다.",
     rows: 8,
   },
-  { key: "claim", label: "핵심 주장", hint: "나의 핵심 주장을 한두 문장으로 정리하세요.", rows: 2 },
-  { key: "counter", label: "검토한 다른 견해", hint: "전쟁의 원인을 나와 다르게 설명하는 해석이나 반대 의견은 무엇일까요?", rows: 3 },
+  { key: "claim", label: "핵심 주장", hint: MODERN_WAR_PROMPT, rows: 3 },
   {
-    key: "response",
-    label: "근거를 활용한 반론",
-    hint: "그 견해에 대해 나는 어떤 근거를 통해 비판할 수 있나요? 그 관점도 일리가 있다면 근거를 밝혀 인정해도 됩니다.",
-    rows: 3,
+    key: "article",
+    label: "기사 마지막 문단",
+    hint: "제시된 자료를 참고해 \u201c현대 전쟁은 왜 일어날까?\u201d라는 질문에 답하는 기사 마지막 문단을 작성해 보세요(5~7문장 정도).",
+    rows: 7,
+    lead: "현재 우리가 살고 있는 시대에서 전쟁은 왜 일어날까?",
   },
 ];
+
+/** 예전 화면에서 쓰던 칸. 교사 화면, 내보내기에서 글이 남아 있을 때만 보여 준다. */
+export const LEGACY_ARGUMENT_FIELDS: { key: ArgumentFieldKey; label: string }[] = [
+  { key: "counter", label: "검토한 다른 견해(예전 칸)" },
+  { key: "response", label: "근거를 활용한 반론(예전 칸)" },
+];
+
+/** 5차시 기사 완성 활동의 가상 기사 (역사 수업용으로 재구성) */
+export const L5_ARTICLE = {
+  title: "서로 다른 전쟁의 배경을 읽고, 기사 마지막 한 문단 완성하기",
+  note: "역사 수업을 위해 실제 사건과 자료를 바탕으로 재구성한 가상 기사입니다.",
+  sections: [
+    {
+      heading: "같은 시대, 서로 다른 전쟁",
+      body: "2022년 러시아는 우크라이나를 전면 침공했다. 러시아 정부는 안보 문제를 내세웠지만, 우크라이나는 독립 국가로서 자신의 미래를 결정할 권리가 있다고 주장한다. 오랜 영토 갈등과 주변 국가들과의 관계가 이 전쟁을 이해하는 중요한 배경이다. 전쟁이 길어지면서 에너지 시설과 곡물 수출이 피해를 입고, 세계의 물가에도 영향을 주었다.",
+    },
+    {
+      heading: "중동에서 이어져 온 갈등",
+      body: "이스라엘과 팔레스타인 사이에는 영토와 국가의 안전, 팔레스타인의 독립 문제를 둘러싼 갈등이 오래 이어져 왔다. 2023년 10월 하마스의 이스라엘 공격과 이후 이스라엘의 가자지구 군사 작전으로 많은 민간인이 피해를 보았다. 이 지역은 서로 다른 종교와 역사적 기억이 만나는 곳이기도 하다. 가자지구의 이동과 물자 반입 제한은 주민들의 경제생활에도 큰 영향을 주었다. 그러나 종교 차이만으로 이 갈등을 모두 설명할 수는 없다.",
+    },
+    {
+      heading: "AI와 드론은 무엇을 바꾸었을까?",
+      body: "콜린 칼 전 미국 국방부 차관은 우크라이나와 중동 분쟁에서 저렴한 드론과 AI가 전투 방식을 바꾸고 있다고 설명했다. 또 사람이 AI가 제시한 판단을 충분히 확인하지 못하는 위험을 경고했다. 이처럼 새로운 기술은 공격과 방어의 방식에 영향을 준다. 하지만 전쟁을 시작하게 한 이유와 전쟁을 수행하는 방법은 구분해서 살펴볼 필요가 있다.",
+    },
+  ],
+  task: "기자가 쓰지 않은 마지막 문단을 기자가 되어 작성해 봅니다.",
+};
 
 export const REVIEW_CHECKS: { key: ReviewCheck; label: string }[] = [
   { key: "newPerspective", label: "새 관점 언급" },

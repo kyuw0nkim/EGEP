@@ -5,7 +5,7 @@ import { Stat } from "@/components/Stat";
 import { useReopen, useTeacher, useTeacherAction } from "@/components/TeacherContext";
 import { useConfirm } from "@/components/Feedback";
 import { fmtTime } from "@/lib/client";
-import { ARGUMENT_FIELDS, MODERN_WAR_QUESTION, REVIEW_CHECKS, shortId } from "@/lib/constants";
+import { ARGUMENT_FIELDS, LEGACY_ARGUMENT_FIELDS, MODERN_WAR_QUESTION, REVIEW_CHECKS, shortId } from "@/lib/constants";
 import type { ClassSettings, ReviewCheck, Settings } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 
@@ -56,7 +56,7 @@ export default function TeacherL5() {
           <div className="k">1차시 / 5차시 동일 질문</div>
           <div className="q">{MODERN_WAR_QUESTION}</div>
           <div className="d">
-            1차시: 5분 영상 시청 후 개인 글쓰기, 5차시: 새 사례 자료를 보기 <strong>이전</strong>에 개인 글쓰기
+            1차시: 5분 영상 시청 후 개인 글쓰기, 5차시: 기사 자료를 보기 <strong>이전</strong>에 개인 글쓰기
           </div>
         </div>
       </div>
@@ -76,7 +76,7 @@ export default function TeacherL5() {
           </label>
         </div>
         <p className="t-help" style={{ margin: "10px 0 0" }}>
-          학생은 개인 응답을 제출해야 사례 자료와 논설문 화면을 볼 수 있습니다. 사례 논설문 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
+          학생은 개인 응답을 제출해야 논설문과 기사 쓰기 화면을 볼 수 있습니다. 사례 논설문 단계는 개인 응답이 모두 모인 뒤 여는 것을 권합니다.
         </p>
       </div>
 
@@ -237,7 +237,7 @@ function ArgumentTab() {
   return (
     <>
       <div className="t-note">
-        두 번째 생각을 제출한 학생은 새 현대 전쟁 사례 자료를 읽고 <strong>각자</strong> 논설문을 씁니다. 3, 4차시에 만난 관점을 어떻게 가져다 쓰는지 개인 단위로 확인할 수 있습니다.
+        두 번째 생각을 제출한 학생은 <strong>각자</strong> 논설문과 핵심 주장을 쓰고, 현대 전쟁 가상 기사를 읽은 뒤 기사 마지막 문단을 완성합니다. 3, 4차시에 만난 관점을 어떻게 가져다 쓰는지 개인 단위로 확인할 수 있습니다.
       </div>
       <div className="t-roster-grid" role="group" aria-label="학생 선택">
         {state.students.map((stu) => {
@@ -264,7 +264,6 @@ function ArgumentTab() {
           <div className="t-toolbar" style={{ justifyContent: "space-between" }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 17 }}>{selected} 사례 논설문</h2>
-              <div style={{ fontSize: 12.5, color: "var(--t-muted)" }}>{state.caseMaterial.title}</div>
             </div>
             <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
               {st?.submittedAt ? (
@@ -287,16 +286,19 @@ function ArgumentTab() {
           </div>
           <table className="t-table">
             <tbody>
-              {ARGUMENT_FIELDS.filter((f) => f.key !== "argument").map((f) => (
+              {[...ARGUMENT_FIELDS.filter((f) => f.key !== "argument"), ...LEGACY_ARGUMENT_FIELDS.filter((f) => st?.fields[f.key]?.trim())].map((f) => (
                 <tr key={f.key}>
                   <td style={{ width: 160, fontWeight: 600 }}>{f.label}</td>
-                  <td style={{ whiteSpace: "pre-wrap" }}>{st?.fields[f.key] || "—"}</td>
+                  <td style={{ whiteSpace: "pre-wrap" }}>
+                    {"lead" in f && typeof f.lead === "string" && st?.fields[f.key]?.trim() ? <strong>{f.lead} </strong> : null}
+                    {st?.fields[f.key] || "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p style={{ fontSize: 12.5, color: "var(--t-muted)", marginBottom: 0 }}>
-            사례 논설문은 1차시, 5차시 같은 질문 응답(①)과 따로 봅니다. 사례 자료를 보고 쓴 글이라 직접 비교하지 않습니다.
+            사례 논설문은 1차시, 5차시 같은 질문 응답(①)과 따로 봅니다. 기사 자료를 보고 쓴 글이 함께 있어 직접 비교하지 않습니다.
           </p>
         </div>
       )}
