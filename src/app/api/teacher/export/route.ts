@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/auth";
 import { requireTeacher } from "@/lib/api";
-import { EXPERTS, REVIEW_CHECKS, ARGUMENT_FIELDS, shortId } from "@/lib/constants";
+import { EXPERTS, REVIEW_CHECKS, ARGUMENT_FIELDS, LEGACY_ARGUMENT_FIELDS, shortId } from "@/lib/constants";
 import { toCsv } from "@/lib/csv";
 import { getCard } from "@/lib/cards";
 import { getDb, getEvents } from "@/lib/db";
@@ -260,11 +260,11 @@ async function handleGET(req: Request) {
       break;
     }
     case "l5-arguments": {
-      rows.push(["반", "학번", "조", ...ARGUMENT_FIELDS.map((f) => f.label), "마지막 수정", "제출 시각"]);
+      rows.push(["반", "학번", "조", ...ARGUMENT_FIELDS.map((f) => f.label), ...LEGACY_ARGUMENT_FIELDS.map((f) => f.label), "마지막 수정", "제출 시각"]);
       for (const s of db.students) {
         const a = db.l5Arguments[s.code];
         if (!a) continue;
-        rows.push([className(s.cls), s.code, shortId(s.pair), ...ARGUMENT_FIELDS.map((f) => a.fields[f.key]), a.updatedAt, a.submittedAt]);
+        rows.push([className(s.cls), s.code, shortId(s.pair), ...ARGUMENT_FIELDS.map((f) => (f.lead && a.fields[f.key]?.trim() ? `${f.lead} ${a.fields[f.key]}` : a.fields[f.key])), ...LEGACY_ARGUMENT_FIELDS.map((f) => a.fields[f.key]), a.updatedAt, a.submittedAt]);
       }
       break;
     }

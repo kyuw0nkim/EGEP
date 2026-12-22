@@ -179,7 +179,8 @@ export interface L4Pair {
   updatedAt: string;
 }
 
-export type ArgumentFieldKey = "argument" | "claim" | "counter" | "response";
+/** counter, response는 예전 화면의 칸이다. 이미 저장된 글을 보존하려고 남겨 둔다. */
+export type ArgumentFieldKey = "argument" | "claim" | "article" | "counter" | "response";
 
 /** 5차시 사례 논설문 (학생 1인이 쓴다) */
 export interface L5Argument {

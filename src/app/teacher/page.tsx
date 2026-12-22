@@ -9,7 +9,7 @@ import { api, fmtTime } from "@/lib/client";
 import type { AiErrorInfo } from "@/lib/ai";
 import { EXPERT_IDS, type ExpertId, type LessonNo, type Source } from "@/lib/types";
 
-/** T0 수업 설정: 진행 차시, 명단, 사료, 요인, 문항, 사례 자료 */
+/** T0 수업 설정: 진행 차시, 명단, 사료, 요인, 문항 */
 export default function TeacherSetup() {
   const { state, reload } = useTeacher();
   const className = state.classes.find((c) => c.id === state.cls)?.name ?? "";
@@ -45,7 +45,6 @@ export default function TeacherSetup() {
         <a href="#sec-l3">3차시 기록</a>
         <a href="#sec-sources">사료</a>
         <a href="#sec-lists">요인, 문항</a>
-        <a href="#sec-case">5차시 사례 자료</a>
         <a href="#sec-l4">3, 4차시 설정</a>
         <a href="#sec-clear">학생 기록 초기화</a>
         <a href="#sec-reset">전체 초기화</a>
@@ -100,7 +99,6 @@ export default function TeacherSetup() {
         />
       </div>
 
-      <CaseMaterial run={run} note={note} />
 
       <section className="t-card t-section" id="sec-l4" aria-labelledby="h-l4">
         <h2 id="h-l4" style={{ marginTop: 0 }}>3, 4차시 설정 (모든 반 공통)</h2>
@@ -491,28 +489,6 @@ function TextListCard({ title, help, initial, onSave, note }: { title: string; h
           저장
         </button>
         {note}
-      </div>
-    </section>
-  );
-}
-
-function CaseMaterial({ run, note }: { run: Run; note: Note }) {
-  const { state } = useTeacher();
-  const [title, setTitle] = useState(state.caseMaterial.title);
-  const [body, setBody] = useState(state.caseMaterial.body);
-  return (
-    <section className="t-card t-section" id="sec-case" aria-labelledby="h-case">
-      <h2 id="h-case" style={{ marginTop: 0 }}>5차시 사례 자료 (중동 분쟁)</h2>
-      <p className="t-help">
-        학생이 개인 사후 응답을 제출하고 교사가 사례 논설문 단계를 연 뒤에만 보입니다. 비워 두면 &lsquo;선생님이 나눠 준 자료를 읽어 주세요&rsquo;라고 안내합니다.
-      </p>
-      <input className="t-input" aria-label="사례 자료 제목" style={{ width: "100%", marginBottom: 8 }} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <textarea className="t-textarea" aria-label="사례 자료 본문" style={{ minHeight: 160 }} placeholder="사례 자료 본문" value={body} onChange={(e) => setBody(e.target.value)} />
-      <div className="t-toolbar" style={{ marginTop: 8 }}>
-        <button className="t-btn primary" onClick={() => run("case", { action: "case", title, body })}>
-          자료 저장
-        </button>
-        {note("case")}
       </div>
     </section>
   );

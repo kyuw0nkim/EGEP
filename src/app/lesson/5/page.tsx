@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loading, NotActive, StudentShell } from "@/components/StudentShell";
-import { ARGUMENT_FIELDS, ESSAY_GUIDE, MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
+import { ARGUMENT_FIELDS, ESSAY_GUIDE, L5_ARTICLE, MODERN_WAR_PLACEHOLDER, MODERN_WAR_PROMPT, MODERN_WAR_QUESTION } from "@/lib/constants";
 import { api, fmtTime, useAutosave, useLeaveWarning } from "@/lib/client";
 import { useConfirm } from "@/components/Feedback";
 import { SaveState } from "@/components/Status";
@@ -194,8 +194,8 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
 
   async function submit() {
     const ok = await confirm({
-      title: "논설문을 제출할까요?",
-      body: <p>제출하면 더 이상 고칠 수 없습니다. 다른 견해와 근거를 활용한 반론까지 적었는지 확인해 보세요.</p>,
+      title: "나의 생각을 제출할까요?",
+      body: <p>제출하면 더 이상 고칠 수 없습니다. 기사 마지막 문단까지 다 썼는지 확인해 보세요.</p>,
       confirmLabel: "제출하기",
       cancelLabel: "더 고쳐 쓸게요",
     });
@@ -212,14 +212,14 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
     }
   }
 
-  const ready = values.argument.trim() && values.claim.trim();
+  const ready = values.argument.trim() && values.claim.trim() && values.article.trim();
 
   return (
     <>
       <p className="s-kicker">STEP 2 사례 논설문</p>
       <h1 className="s-title">{MODERN_WAR_QUESTION}</h1>
       <p className="s-lead">
-        자료를 읽고, 3, 4차시에 만난 관점을 떠올리며 나의 논설문을 혼자 씁니다. 현대 전쟁의 원인을 설명하고, 그렇게 생각하는 이유를 구체적으로 작성해 보세요. 이때, 한 가지 관점으로만 설명할 필요는 없습니다.
+        3, 4차시에서 만난 정치, 사회, 경제 전문가의 관점을 떠올리며 나의 생각을 혼자 씁니다. 현대 전쟁의 원인을 설명하고, 그렇게 생각하는 이유를 구체적으로 작성해 보세요.
       </p>
 
       <div className="s-box s-guide">
@@ -234,37 +234,30 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
         </ul>
       </div>
 
-      <div className="s-box">
-        <h2 className="s-icon-head" style={{ margin: "0 0 8px", fontSize: 16 }}><Icon name="file" /> {view.caseMaterial?.title || "사례 자료"}</h2>
-        {view.caseMaterial?.body.trim() ? (
-          <p className="s-pre">{view.caseMaterial.body}</p>
-        ) : (
-          <p className="s-muted" style={{ margin: 0 }}>
-            선생님이 나눠 준 자료를 읽어 주세요.
+      {ARGUMENT_FIELDS.filter((f) => f.key !== "article").map((f) => (
+        <ArgumentField key={f.key} field={f} value={values[f.key]} submitted={submitted} onEdit={edit} onBlur={() => void autosave.flush()} />
+      ))}
+
+      <div className="s-section">
+        <h2 className="s-icon-head" style={{ margin: "0 0 4px" }}>
+          <Icon name="file" /> {L5_ARTICLE.title}
+        </h2>
+        <article className="s-box" aria-label="가상 기사">
+          <p className="s-muted" style={{ margin: "0 0 10px", fontSize: 13 }}>
+            {L5_ARTICLE.note}
           </p>
-        )}
+          {L5_ARTICLE.sections.map((sec) => (
+            <div key={sec.heading} style={{ marginBottom: 12 }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: 15 }}>{sec.heading}</h3>
+              <p style={{ margin: 0, lineHeight: 1.7 }}>{sec.body}</p>
+            </div>
+          ))}
+        </article>
+        <p style={{ margin: "12px 0 0", fontWeight: 600 }}>{L5_ARTICLE.task}</p>
       </div>
 
-      {ARGUMENT_FIELDS.map((f) => (
-        <div key={f.key} className="s-section">
-          <h2 style={{ margin: 0 }} id={`af-${f.key}`}>
-            {f.label}
-          </h2>
-          <p className="s-muted" style={{ margin: "2px 0 8px" }} id={`af-${f.key}-hint`}>
-            {f.hint}
-          </p>
-          <textarea
-            className="s-textarea"
-            aria-labelledby={`af-${f.key}`}
-            aria-describedby={`af-${f.key}-hint`}
-            rows={f.rows}
-            style={f.rows < 4 ? { minHeight: 70 } : undefined}
-            value={values[f.key]}
-            disabled={submitted}
-            onBlur={() => void autosave.flush()}
-            onChange={(e) => edit(f.key, e.target.value)}
-          />
-        </div>
+      {ARGUMENT_FIELDS.filter((f) => f.key === "article").map((f) => (
+        <ArgumentField key={f.key} field={f} value={values[f.key]} submitted={submitted} onEdit={edit} onBlur={() => void autosave.flush()} />
       ))}
 
       <div className="s-section">
@@ -273,16 +266,16 @@ function ArgumentStep({ view, onChange }: { view: L5View; onChange: (v: L5View) 
         </p>
         {submitted ? (
           <p className="s-ok" role="status">
-            {fmtTime(arg.submittedAt)}에 논설문을 제출했습니다.
+            {fmtTime(arg.submittedAt)}에 나의 생각을 제출했습니다.
           </p>
         ) : (
           <>
             <button className="btn-primary" onClick={submit} disabled={busy || !ready}>
-              {busy ? "제출하는 중…" : "논설문 제출하기"}
+              {busy ? "제출하는 중…" : "나의 생각을 제출하기"}
             </button>
             {!ready && (
               <p className="s-hint" style={{ margin: "8px 2px 0" }}>
-                논설문과 핵심 주장을 쓰면 제출할 수 있어요.
+                논설문, 핵심 주장, 기사 마지막 문단을 모두 쓰면 제출할 수 있어요.
               </p>
             )}
           </>
@@ -297,7 +290,50 @@ function fieldValues(a: L5Argument): Record<ArgumentFieldKey, string> {
   return {
     argument: a.fields.argument ?? "",
     claim: a.fields.claim ?? "",
+    article: a.fields.article ?? "",
     counter: a.fields.counter ?? "",
     response: a.fields.response ?? "",
   };
+}
+
+function ArgumentField({
+  field: f,
+  value,
+  submitted,
+  onEdit,
+  onBlur,
+}: {
+  field: (typeof ARGUMENT_FIELDS)[number];
+  value: string;
+  submitted: boolean;
+  onEdit: (key: ArgumentFieldKey, value: string) => void;
+  onBlur: () => void;
+}) {
+  return (
+    <div className="s-section">
+      <h2 style={{ margin: 0 }} id={`af-${f.key}`}>
+        {f.label}
+      </h2>
+      <p className="s-muted" style={{ margin: "2px 0 8px" }} id={`af-${f.key}-hint`}>
+        {f.hint}
+      </p>
+      {f.lead && (
+        <p className="s-box" style={{ margin: "0 0 6px", fontWeight: 600 }} id={`af-${f.key}-lead`}>
+          {f.lead}
+        </p>
+      )}
+      <textarea
+        className="s-textarea"
+        aria-labelledby={`af-${f.key}`}
+        aria-describedby={`af-${f.key}-hint${f.lead ? ` af-${f.key}-lead` : ""}`}
+        placeholder={f.lead ? "첫 문장에 이어서 써 보세요." : undefined}
+        rows={f.rows}
+        style={f.rows < 4 ? { minHeight: 70 } : undefined}
+        value={value}
+        disabled={submitted}
+        onBlur={onBlur}
+        onChange={(e) => onEdit(f.key, e.target.value)}
+      />
+    </div>
+  );
 }
